@@ -2,6 +2,7 @@ package com.duhacnc.ducall
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -609,6 +610,10 @@ fun OppoDialerScreen(
                             menuLog = null
                             initiateCall(log.number, null)
                         }
+                        MenuRow(Icons.Default.Sms, "Nhắn tin") {
+                            menuLog = null
+                            openSmsApp(context, log.number)
+                        }
                         MenuRow(
                             Icons.Default.Edit,
                             if (log.displayName == null) "Lưu vào danh bạ" else "Sửa tên liên hệ"
@@ -633,7 +638,8 @@ fun OppoDialerScreen(
                 detailLog = null
                 initiateCall(log.number, sim)
             },
-            onEditName = { editLog = log }
+            onEditName = { editLog = log },
+            onMessage = { openSmsApp(context, log.number) }
         )
     }
 
@@ -1142,7 +1148,8 @@ fun CallDetailDialog(
     history: List<CallLogItem>,
     onDismiss: () -> Unit,
     onCall: (SimInfo?) -> Unit,
-    onEditName: () -> Unit
+    onEditName: () -> Unit,
+    onMessage: () -> Unit
 ) {
     val locale = remember { Locale.forLanguageTag("vi-VN") }
     val dayFmt = remember { SimpleDateFormat("EEEE, dd/MM/yyyy", locale) }
@@ -1269,6 +1276,16 @@ fun CallDetailDialog(
                                 if (canCall) {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     OutlinedButton(
+                                        onClick = onMessage,
+                                        shape = RoundedCornerShape(24.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Default.Sms, contentDescription = null, tint = OppoGreen)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Nhắn tin", color = OppoGreen, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedButton(
                                         onClick = onEditName,
                                         shape = RoundedCornerShape(24.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -1378,5 +1395,16 @@ fun CallDetailDialog(
                 }
             }
         }
+    }
+}
+
+
+/** Mở ứng dụng nhắn tin mặc định (Du Message nếu đã đặt làm mặc định) với số này. */
+fun openSmsApp(context: android.content.Context, number: String) {
+    if (number.isBlank()) return
+    try {
+        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))))
+    } catch (_: Exception) {
+        Toast.makeText(context, "Không mở được ứng dụng nhắn tin", Toast.LENGTH_SHORT).show()
     }
 }

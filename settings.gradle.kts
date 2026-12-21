@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "DuCall"
 include(":app")
+include(":sms")
