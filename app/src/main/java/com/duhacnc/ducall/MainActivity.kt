@@ -116,6 +116,7 @@ fun OppoDialerScreen(
     var simList by remember { mutableStateOf<List<SimInfo>>(emptyList()) }
     var contacts by remember { mutableStateOf<List<ContactItem>>(emptyList()) }
     var callLogs by remember { mutableStateOf<List<CallLogItem>>(emptyList()) }
+    val groupedLogs = remember(callLogs) { groupCallLogs(callLogs) }
     var recordings by remember { mutableStateOf<List<RecordingFileItem>>(emptyList()) }
 
     var pendingSimPickerNumber by remember { mutableStateOf<String?>(null) }
@@ -535,9 +536,10 @@ fun OppoDialerScreen(
                             bottom = if (showDialpad) 360.dp else 80.dp
                         )
                     ) {
-                        items(callLogs, key = { it.id }) { log ->
+                        items(groupedLogs, key = { it.first.id }) { (log, count) ->
                             CallLogRowItem(
                                 item = log,
+                                count = count,
                                 onCallClick = { initiateCall(log.number, null) },
                                 onLongClick = { menuLog = log },
                                 onSaveClick = { saveDialogNumber = log.number }
@@ -788,9 +790,27 @@ fun OppoDialerScreen(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/** Gộp các cuộc gọi cùng số thành một dòng (lấy cuộc gọi mới nhất), kèm số lần gọi. */
+fun groupCallLogs(logs: List<CallLogItem>): List<Pair<CallLogItem, Int>> {
+    val order = ArrayList<String>()
+    val latest = HashMap<String, CallLogItem>()
+    val counts = HashMap<String, Int>()
+    for (l in logs) {
+        val digits = l.number.filter { it.isDigit() }
+        val key = if (digits.length >= 6) digits.takeLast(9) else "id${l.id}"
+        if (!latest.containsKey(key)) {
+            latest[key] = l
+            order.add(key)
+        }
+        counts[key] = (counts[key] ?: 0) + 1
+    }
+    return order.map { latest.getValue(it) to counts.getValue(it) }
+}
+
 @Composable
 fun CallLogRowItem(
     item: CallLogItem,
+    count: Int = 1,
     onCallClick: () -> Unit,
     onLongClick: () -> Unit,
     onSaveClick: () -> Unit
@@ -823,7 +843,7 @@ fun CallLogRowItem(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.displayName ?: item.number,
+                    text = (item.displayName ?: item.number) + if (count > 1) " ($count)" else "",
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1201,40 +1221,44 @@ fun CallDetailDialog(
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(OppoGreenSoft),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = item.displayName?.firstOrNull()?.uppercase() ?: "#",
-                                        color = OppoGreen,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 30.sp
-                                    )
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(OppoGreenSoft),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = item.displayName?.firstOrNull()?.uppercase() ?: "#",
+                                            color = OppoGreen,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            title,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = OppoTextPrimary
+                                        )
+                                        if (item.displayName != null && item.number.isNotBlank()) {
+                                            Text(item.number, fontSize = 14.sp, color = OppoTextSecondary)
+                                        }
+                                    }
+                                    if (canCall) {
+                                        IconButton(onClick = onMessage) {
+                                            Icon(Icons.Default.Sms, contentDescription = "Nhắn tin", tint = OppoGreen)
+                                        }
+                                        IconButton(onClick = onEditName) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Sửa tên", tint = OppoGreen)
+                                        }
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    title,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = OppoTextPrimary
-                                )
-                                if (item.displayName != null && item.number.isNotBlank()) {
-                                    Text(item.number, fontSize = 15.sp, color = OppoTextSecondary)
-                                } else if (item.displayName == null && item.number.isNotBlank()) {
-                                    Text("Chưa lưu trong danh bạ", fontSize = 13.sp, color = OppoTextSecondary)
-                                }
-
-                                Spacer(modifier = Modifier.height(14.dp))
                                 if (simList.size >= 2) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1246,17 +1270,14 @@ fun CallDetailDialog(
                                                 enabled = canCall,
                                                 colors = ButtonDefaults.buttonColors(containerColor = OppoGreen),
                                                 shape = RoundedCornerShape(24.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                                 modifier = Modifier.weight(1f)
                                             ) {
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("Gọi SIM ${sim.slotNumber}", fontWeight = FontWeight.Bold)
-                                                    Text(
-                                                        sim.label,
-                                                        fontSize = 11.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
+                                                Text(
+                                                    "Gọi SIM ${sim.slotNumber}",
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
                                             }
                                         }
                                     }
@@ -1273,66 +1294,6 @@ fun CallDetailDialog(
                                         Text("Gọi", fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                if (canCall) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = onMessage,
-                                        shape = RoundedCornerShape(24.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Sms, contentDescription = null, tint = OppoGreen)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Nhắn tin", color = OppoGreen, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = onEditName,
-                                        shape = RoundedCornerShape(24.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Edit, contentDescription = null, tint = OppoGreen)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            if (item.displayName == null) "Lưu vào danh bạ" else "Sửa tên liên hệ",
-                                            color = OppoGreen,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                Text(
-                                    "Thông tin cuộc gọi",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = OppoTextPrimary,
-                                    modifier = Modifier.padding(vertical = 6.dp)
-                                )
-                                val date = Date(item.date)
-                                val dayText = dayFmt.format(date).replaceFirstChar { it.uppercase() }
-                                DetailInfoRow("Loại", callTypeLabel(item.type))
-                                DetailInfoRow("Ngày", dayText)
-                                DetailInfoRow("Giờ", timeFmt.format(date))
-                                DetailInfoRow(
-                                    "Thời gian gọi",
-                                    if (item.duration >= 60) {
-                                        "${formatCallDuration(item.duration)} (${item.duration} giây)"
-                                    } else {
-                                        formatCallDuration(item.duration)
-                                    }
-                                )
-                                DetailInfoRow("SIM", simText(item.simSlot))
-                                if (item.number.isNotBlank()) DetailInfoRow("Số điện thoại", item.number)
                             }
                         }
                     }

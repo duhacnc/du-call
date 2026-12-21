@@ -246,7 +246,13 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
 
     val requestDefault = {
         val intent = createDefaultSmsIntent(context)
-        if (intent != null) roleLauncher.launch(intent)
+            ?: Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT)
+                .putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, context.packageName)
+        try {
+            roleLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "Không mở được hộp thoại đặt mặc định", Toast.LENGTH_LONG).show()
+        }
     }
     val requestPermissions = { permissionLauncher.launch(requiredPermissions) }
 
@@ -665,16 +671,15 @@ private fun ConversationScreen(
     fun doSend() {
         val body = text.trim()
         if (body.isEmpty()) return
-        if (!isDefault) {
-            onRequestDefault()
-            return
-        }
         val subId = if (sims.isNotEmpty()) selectedSubId else -1
         if (SmsRepo.sendSms(context, target.address, body, subId)) {
             text = ""
             local++
+            if (SmsRepo.lastError.isNotEmpty()) {
+                Toast.makeText(context, SmsRepo.lastError, Toast.LENGTH_LONG).show()
+            }
         } else {
-            Toast.makeText(context, "Không gửi được tin nhắn", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, SmsRepo.lastError.ifEmpty { "Không gửi được tin nhắn" }, Toast.LENGTH_LONG).show()
         }
     }
 

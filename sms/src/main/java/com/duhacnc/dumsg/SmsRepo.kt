@@ -27,8 +27,21 @@ object SmsRepo {
 
     // ---------- Trạng thái ứng dụng mặc định ----------
 
-    fun isDefaultSmsApp(context: Context): Boolean =
-        Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+    fun isDefaultSmsApp(context: Context): Boolean {
+        if (Telephony.Sms.getDefaultSmsPackage(context) == context.packageName) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val rm = context.getSystemService(android.app.role.RoleManager::class.java)
+                if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_SMS)) return true
+            } catch (_: Exception) {
+            }
+        }
+        return false
+    }
+
+    /** Lý do lỗi của lần gửi gần nhất (để hiện cho người dùng). */
+    @Volatile
+    var lastError: String = ""
 
     // ---------- SIM ----------
 
@@ -372,39 +385,50 @@ object SmsRepo {
      */
     fun sendSms(context: Context, address: String, body: String, subId: Int): Boolean {
         val to = address.trim()
-        if (to.isEmpty() || body.isEmpty()) return false
-        if (!isDefaultSmsApp(context)) return false
-
-        val threadId = getThreadId(context, to)
-        val values = ContentValues().apply {
-            put(Telephony.Sms.ADDRESS, to)
-            put(Telephony.Sms.BODY, body)
-            put(Telephony.Sms.DATE, System.currentTimeMillis())
-            put(Telephony.Sms.READ, 1)
-            put(Telephony.Sms.SEEN, 1)
-            put(Telephony.Sms.TYPE, TYPE_OUTBOX)
-            if (threadId > 0L) put(Telephony.Sms.THREAD_ID, threadId)
-            if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
+        lastError = ""
+        if (to.isEmpty() || body.isEmpty()) {
+            lastError = "Thiếu số nhận hoặc nội dung"
+            return false
         }
-        val uri = try {
-            context.contentResolver.insert(Telephony.Sms.CONTENT_URI, values)
+        if (context.checkSelfPermission(android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            lastError = "Chưa cấp quyền gửi SMS cho Du Message (Cài đặt > Ứng dụng > Quyền)"
+            return false
+        }
+
+        // Lưu vào hộp thư hệ thống (chỉ được nếu là ứng dụng mặc định); lỗi thì vẫn gửi bình thường
+        var uri: Uri? = null
+        try {
+            val threadId = getThreadId(context, to)
+            val values = ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, to)
+                put(Telephony.Sms.BODY, body)
+                put(Telephony.Sms.DATE, System.currentTimeMillis())
+                put(Telephony.Sms.READ, 1)
+                put(Telephony.Sms.SEEN, 1)
+                put(Telephony.Sms.TYPE, TYPE_OUTBOX)
+                if (threadId > 0L) put(Telephony.Sms.THREAD_ID, threadId)
+                if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
+            }
+            uri = context.contentResolver.insert(Telephony.Sms.CONTENT_URI, values)
         } catch (_: Exception) {
-            null
-        } ?: return false
+        }
 
         return try {
             val sm = smsManagerFor(context, subId)
             val parts = sm.divideMessage(body)
             if (parts.size > 1) {
-                val intents = ArrayList<PendingIntent>()
-                for (i in parts.indices) intents.add(sentIntent(context, uri, i))
-                sm.sendMultipartTextMessage(to, null, parts, intents, null)
+                val intents = ArrayList<PendingIntent?>()
+                for (i in parts.indices) intents.add(if (uri != null) sentIntent(context, uri, i) else null)
+                @Suppress("UNCHECKED_CAST")
+                sm.sendMultipartTextMessage(to, null, parts, ArrayList(intents) as ArrayList<PendingIntent>, null)
             } else {
-                sm.sendTextMessage(to, null, body, sentIntent(context, uri, 0), null)
+                sm.sendTextMessage(to, null, body, if (uri != null) sentIntent(context, uri, 0) else null, null)
             }
+            if (uri == null) lastError = "Tin đã gửi đi nhưng chưa lưu được vì Du Message chưa là ứng dụng nhắn tin mặc định"
             true
-        } catch (_: Exception) {
-            setType(context, uri, TYPE_FAILED)
+        } catch (e: Exception) {
+            if (uri != null) setType(context, uri, TYPE_FAILED)
+            lastError = "Lỗi gửi: ${e.message ?: e.javaClass.simpleName}"
             false
         }
     }
