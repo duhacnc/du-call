@@ -38,10 +38,15 @@ class CallService : InCallService() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
 
-        if (CallManager.getCallState(call) == Call.STATE_RINGING) {
-            showIncomingCallNotification(call, intent)
+        // Luôn có thông báo để người dùng chạm vào mở màn hình cuộc gọi, kể cả cuộc gọi đi
+        // do app khác (ví dụ app giao hàng) bấm gọi và hệ thống chặn mở màn hình từ nền.
+        val ringing = CallManager.getCallState(call) == Call.STATE_RINGING
+        showCallNotification(call, intent, ringing)
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            // Bị chặn mở từ nền: người dùng sẽ thấy thông báo full-screen / chạm vào thông báo
         }
-        startActivity(intent)
     }
 
     override fun onCallRemoved(call: Call) {
@@ -57,7 +62,7 @@ class CallService : InCallService() {
         CallManager.updateAudioState(audioState)
     }
 
-    private fun showIncomingCallNotification(call: Call, fullScreenIntent: Intent) {
+    private fun showCallNotification(call: Call, fullScreenIntent: Intent, ringing: Boolean) {
         val number = call.details?.handle?.schemeSpecificPart ?: "Số không xác định"
         val name = TelecomHelper.lookupContactName(this, number) ?: number
 
@@ -70,12 +75,13 @@ class CallService : InCallService() {
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle("Cuộc gọi đến")
+            .setContentTitle(if (ringing) "Cuộc gọi đến" else "Đang gọi")
             .setContentText(name)
             .setStyle(NotificationCompat.BigTextStyle().bigText(name))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
+            .setContentIntent(pendingIntent)
             .setFullScreenIntent(pendingIntent, true)
             .build()
 
