@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ ducall-android ]
+    branches: [ ducall-android, 'ducall-*' ]
   workflow_dispatch:
 
 permissions:

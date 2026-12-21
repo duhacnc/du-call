@@ -3,6 +3,7 @@ package com.duhacnc.ducall
 import android.annotation.SuppressLint
 import android.app.role.RoleManager
 import android.content.ContentProviderOperation
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -278,6 +279,130 @@ object TelecomHelper {
         return try {
             context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
             true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun numberKey(number: String): String {
+        val n = normalizeNumber(number)
+        return if (n.length >= 7) n.takeLast(9) else n
+    }
+
+    /** Toàn bộ lịch sử cuộc gọi với một số (mới nhất trước). */
+    fun loadHistoryForNumber(
+        context: Context,
+        number: String,
+        simList: List<SimInfo>,
+        max: Int = 500
+    ): List<CallLogItem> {
+        val key = numberKey(number)
+        if (key.isEmpty()) return emptyList()
+        val simSlotMap = simList.associate { it.handle.id to it.slotNumber }
+        val result = mutableListOf<CallLogItem>()
+        val projection = arrayOf(
+            CallLog.Calls._ID,
+            CallLog.Calls.NUMBER,
+            CallLog.Calls.CACHED_NAME,
+            CallLog.Calls.PHONE_ACCOUNT_ID,
+            CallLog.Calls.TYPE,
+            CallLog.Calls.DATE,
+            CallLog.Calls.DURATION
+        )
+        try {
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${CallLog.Calls.DATE} DESC"
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
+                val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
+                val nameIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                val accIdx = cursor.getColumnIndex(CallLog.Calls.PHONE_ACCOUNT_ID)
+                val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
+                val dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE)
+                val durIdx = cursor.getColumnIndex(CallLog.Calls.DURATION)
+                while (cursor.moveToNext() && result.size < max) {
+                    val num = cursor.getString(numIdx) ?: ""
+                    if (numberKey(num) != key) continue
+                    val accId = if (accIdx >= 0) cursor.getString(accIdx) else null
+                    result.add(
+                        CallLogItem(
+                            id = cursor.getLong(idIdx),
+                            number = num,
+                            displayName = cursor.getString(nameIdx)?.takeIf { it.isNotBlank() },
+                            simSlot = accId?.let { simSlotMap[it] },
+                            type = cursor.getInt(typeIdx),
+                            date = cursor.getLong(dateIdx),
+                            duration = cursor.getLong(durIdx)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result
+    }
+
+    /**
+     * Đổi tên liên hệ đang có theo số điện thoại.
+     * Nếu số chưa có trong danh bạ thì tạo liên hệ mới.
+     */
+    fun updateContactName(context: Context, number: String, newName: String): Boolean {
+        val name = newName.trim()
+        if (name.isEmpty() || number.isBlank()) return false
+        val resolver = context.contentResolver
+
+        val contactId: Long? = try {
+            resolver.query(
+                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+                arrayOf(ContactsContract.PhoneLookup._ID),
+                null,
+                null,
+                null
+            )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        if (contactId == null) return saveContact(context, name, number)
+
+        return try {
+            val nameMime = ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE
+            val dataId: Long? = resolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data._ID),
+                "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
+                arrayOf(contactId.toString(), nameMime),
+                null
+            )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+
+            if (dataId != null) {
+                val values = ContentValues().apply {
+                    put(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+                }
+                resolver.update(
+                    ContactsContract.Data.CONTENT_URI,
+                    values,
+                    "${ContactsContract.Data._ID}=?",
+                    arrayOf(dataId.toString())
+                ) > 0
+            } else {
+                val rawId: Long = resolver.query(
+                    ContactsContract.RawContacts.CONTENT_URI,
+                    arrayOf(ContactsContract.RawContacts._ID),
+                    "${ContactsContract.RawContacts.CONTACT_ID}=?",
+                    arrayOf(contactId.toString()),
+                    null
+                )?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return false
+                val values = ContentValues().apply {
+                    put(ContactsContract.Data.RAW_CONTACT_ID, rawId)
+                    put(ContactsContract.Data.MIMETYPE, nameMime)
+                    put(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+                }
+                resolver.insert(ContactsContract.Data.CONTENT_URI, values) != null
+            }
         } catch (_: Exception) {
             false
         }
