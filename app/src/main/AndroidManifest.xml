@@ -53,6 +53,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Để Du Call xuất hiện trong bảng "Hoàn tất thao tác bằng" khi app khác bấm gọi (ACTION_CALL) -->
+        <activity
+            android:name=".CallIntentActivity"
+            android:exported="true"
+            android:label="@string/call_with_ducall"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.DuCall.Transparent">
+            <intent-filter>
+                <action android:name="android.intent.action.CALL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".InCallActivity"
             android:exported="false"
