@@ -146,6 +146,11 @@ object CallManager {
         }
     }
 
+    fun rejectWithMessage(text: String) {
+        val call = currentCall ?: return
+        if (getCallState(call) == Call.STATE_RINGING) call.reject(true, text) else call.disconnect()
+    }
+
     fun toggleHold() {
         val call = currentCall ?: return
         if (getCallState(call) == Call.STATE_HOLDING) {
