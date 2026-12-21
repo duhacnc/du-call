@@ -789,7 +789,6 @@ fun OppoDialerScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 /** Gộp các cuộc gọi cùng số thành một dòng (lấy cuộc gọi mới nhất), kèm số lần gọi. */
 fun groupCallLogs(logs: List<CallLogItem>): List<Pair<CallLogItem, Int>> {
     val order = ArrayList<String>()
@@ -807,6 +806,7 @@ fun groupCallLogs(logs: List<CallLogItem>): List<Pair<CallLogItem, Int>> {
     return order.map { latest.getValue(it) to counts.getValue(it) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CallLogRowItem(
     item: CallLogItem,
