@@ -100,7 +100,7 @@ fun InCallScreen(onFinish: () -> Unit) {
 
     val statusText = when (call.state) {
         Call.STATE_RINGING -> "Cuộc gọi đến"
-        Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_PRE_DIAL_WAIT -> "Đang gọi…"
+        Call.STATE_DIALING, Call.STATE_CONNECTING -> "Đang gọi…"
         Call.STATE_ACTIVE -> {
             val start = call.details.connectTimeMillis
             if (start > 0) formatClock((now - start) / 1000) else "Đang kết nối…"
