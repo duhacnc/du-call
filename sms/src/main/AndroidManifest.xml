@@ -17,6 +17,7 @@
     <!-- Để gọi qua Du Call (cùng bộ ứng dụng) -->
     <queries>
         <package android:name="com.duhacnc.ducall" />
+        <package android:name="com.android.phone" />
     </queries>
 
     <application
@@ -85,5 +86,23 @@
         <receiver
             android:name=".SmsSentReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".MmsSentReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".MmsDownloadedReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.mmsfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/mms_file_paths" />
+        </provider>
     </application>
 </manifest>

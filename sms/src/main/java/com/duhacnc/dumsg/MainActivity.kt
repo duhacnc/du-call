@@ -17,6 +17,18 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Telephony
 import android.widget.Toast
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -281,6 +293,7 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
         }
         try {
             context.contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+            context.contentResolver.registerContentObserver(Telephony.Mms.CONTENT_URI, true, observer)
         } catch (_: Exception) {
         }
         onDispose { context.contentResolver.unregisterContentObserver(observer) }
@@ -636,6 +649,13 @@ private fun ConversationScreen(
     var menuMsg by remember { mutableStateOf<SmsItem?>(null) }
     var showMore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var attachments by remember(target.threadId) { mutableStateOf<List<Uri>>(emptyList()) }
+    var sending by remember { mutableStateOf(false) }
+    var previewPartId by remember { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) attachments = (attachments + uris).distinct().take(5)
+    }
 
     val listState = rememberLazyListState()
 
@@ -670,8 +690,31 @@ private fun ConversationScreen(
 
     fun doSend() {
         val body = text.trim()
-        if (body.isEmpty()) return
+        if (body.isEmpty() && attachments.isEmpty()) return
         val subId = if (sims.isNotEmpty()) selectedSubId else -1
+        if (attachments.isNotEmpty()) {
+            if (!isDefault) {
+                onRequestDefault()
+                return
+            }
+            if (sending) return
+            sending = true
+            val files = attachments
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    MmsRepo.sendMms(context, target.address, body, files, subId)
+                }
+                sending = false
+                if (ok) {
+                    text = ""
+                    attachments = emptyList()
+                    local++
+                } else {
+                    Toast.makeText(context, MmsRepo.lastError.ifEmpty { "Không gửi được MMS" }, Toast.LENGTH_LONG).show()
+                }
+            }
+            return
+        }
         if (SmsRepo.sendSms(context, target.address, body, subId)) {
             text = ""
             local++
@@ -744,7 +787,7 @@ private fun ConversationScreen(
                 .fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            itemsIndexed(messages, key = { _, m -> m.id }) { index, m ->
+            itemsIndexed(messages, key = { _, m -> m.key }) { index, m ->
                 val prev = messages.getOrNull(index - 1)
                 Column {
                     if (prev == null || !sameDay(prev.date, m.date)) {
@@ -757,11 +800,18 @@ private fun ConversationScreen(
                         msg = m,
                         simLabel = simLabel,
                         onClick = {
-                            if (m.type == SmsRepo.TYPE_FAILED) {
+                            if (m.isMms && m.mmsType == MmsRepo.M_NOTIFICATION) {
+                                Toast.makeText(context, "Đang tải MMS...", Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { MmsRepo.downloadByRow(context, m.id) }
+                                    if (!ok) Toast.makeText(context, MmsRepo.lastError.ifEmpty { "Không tải được MMS" }, Toast.LENGTH_LONG).show()
+                                }
+                            } else if (m.type == SmsRepo.TYPE_FAILED && !m.isMms) {
                                 val sub = if (sims.isNotEmpty()) selectedSubId else -1
                                 if (SmsRepo.resend(context, m, sub)) local++
                             }
                         },
+                        onImageClick = { previewPartId = it },
                         onLongClick = { menuMsg = m }
                     )
                 }
@@ -816,7 +866,56 @@ private fun ConversationScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
+                if (attachments.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        attachments.forEach { uri ->
+                            Box {
+                                val thumb by produceState<Bitmap?>(null, uri) {
+                                    value = withContext(Dispatchers.IO) { ImageUtil.load(context, uri, 200) }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(GreenSoft)
+                                ) {
+                                    thumb?.let {
+                                        Image(
+                                            it.asImageBitmap(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xCC000000))
+                                        .clickable { attachments = attachments - uri },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Bỏ ảnh", tint = Color.White, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Row(verticalAlignment = Alignment.Bottom) {
+                    IconButton(
+                        onClick = { pickImages.launch("image/*") },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Đính kèm ảnh", tint = Green)
+                    }
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
@@ -826,7 +925,7 @@ private fun ConversationScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(modifier = Modifier.size(8.dp))
-                    val canSend = text.isNotBlank()
+                    val canSend = (text.isNotBlank() || attachments.isNotEmpty()) && !sending
                     IconButton(
                         onClick = { doSend() },
                         enabled = canSend,
@@ -843,7 +942,7 @@ private fun ConversationScreen(
                     }
                 }
 
-                if (text.isNotEmpty()) {
+                if (text.isNotEmpty() && attachments.isEmpty()) {
                     val counter = remember(text) {
                         val info = android.telephony.SmsMessage.calculateLength(text, false)
                         "${info[0]} tin · còn ${info[2]} ký tự"
@@ -854,6 +953,30 @@ private fun ConversationScreen(
                         color = TextHint,
                         modifier = Modifier.padding(start = 6.dp, top = 2.dp)
                     )
+                }
+            }
+        }
+    }
+
+    previewPartId?.let { pid ->
+        Dialog(
+            onDismissRequest = { previewPartId = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { previewPartId = null },
+                contentAlignment = Alignment.Center
+            ) {
+                val bmp by produceState<Bitmap?>(null, pid) {
+                    value = withContext(Dispatchers.IO) {
+                        ImageUtil.load(context, Uri.parse("content://mms/part/$pid"), 2000)
+                    }
+                }
+                bmp?.let {
+                    Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -875,7 +998,7 @@ private fun ConversationScreen(
                         if (!isDefault) {
                             Toast.makeText(context, "Cần đặt làm ứng dụng nhắn tin mặc định để xóa", Toast.LENGTH_SHORT).show()
                         } else {
-                            SmsRepo.deleteMessage(context, m.id)
+                            SmsRepo.deleteMessage(context, m)
                             local++
                         }
                         menuMsg = null
@@ -927,8 +1050,10 @@ private fun MessageBubble(
     msg: SmsItem,
     simLabel: String?,
     onClick: () -> Unit,
+    onImageClick: (Long) -> Unit,
     onLongClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val outgoing = msg.type != SmsRepo.TYPE_INBOX
     val failed = msg.type == SmsRepo.TYPE_FAILED
     val pending = msg.type == SmsRepo.TYPE_OUTBOX || msg.type == SmsRepo.TYPE_QUEUED
@@ -965,17 +1090,49 @@ private fun MessageBubble(
                 .widthIn(max = 300.dp)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
         ) {
-            Text(
-                msg.body,
-                fontSize = 16.sp,
-                lineHeight = 22.sp,
-                color = when {
-                    failed -> ErrorRed
-                    outgoing -> Color.White
-                    else -> TextPrimary
-                },
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
-            )
+            Column {
+                msg.parts.forEach { part ->
+                    val bmp by produceState<Bitmap?>(null, part.id) {
+                        value = withContext(Dispatchers.IO) {
+                            ImageUtil.load(context, Uri.parse("content://mms/part/${part.id}"), 700)
+                        }
+                    }
+                    val b = bmp
+                    if (b != null) {
+                        Image(
+                            b.asImageBitmap(),
+                            contentDescription = "Ảnh",
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier
+                                .widthIn(max = 240.dp)
+                                .padding(4.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onImageClick(part.id) }
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 200.dp, height = 120.dp)
+                                .padding(4.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0x22000000))
+                        )
+                    }
+                }
+                if (msg.body.isNotEmpty()) {
+                    Text(
+                        msg.body,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        color = when {
+                            failed -> ErrorRed
+                            outgoing -> Color.White
+                            else -> TextPrimary
+                        },
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    )
+                }
+            }
         }
         Text(
             status,

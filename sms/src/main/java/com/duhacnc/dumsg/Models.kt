@@ -10,8 +10,16 @@ data class SmsItem(
     val date: Long,
     val type: Int,
     val read: Boolean,
-    val subId: Int
-)
+    val subId: Int,
+    val isMms: Boolean = false,
+    val mmsType: Int = 0,
+    val parts: List<MmsPart> = emptyList()
+) {
+    val key: String get() = if (isMms) "m$id" else "s$id"
+}
+
+/** Một phần nội dung của MMS (ảnh hoặc chữ). */
+data class MmsPart(val id: Long, val mime: String, val text: String?, val name: String?)
 
 data class ThreadItem(
     val threadId: Long,

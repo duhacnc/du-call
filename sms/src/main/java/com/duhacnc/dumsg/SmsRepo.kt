@@ -153,7 +153,7 @@ object SmsRepo {
 
     // ---------- Đọc tin nhắn ----------
 
-    private class Acc(val address: String, val snippet: String, val date: Long, val lastType: Int) {
+    private class Acc(var address: String, var snippet: String, var date: Long, var lastType: Int) {
         var unread = 0
         var count = 0
     }
@@ -198,6 +198,26 @@ object SmsRepo {
                     }
                     acc.count++
                     if (type == TYPE_INBOX && c.getInt(rIdx) == 0) acc.unread++
+                }
+            }
+        } catch (_: Exception) {
+        }
+        try {
+            for (m in MmsRepo.loadThreadInfos(context)) {
+                val acc = map[m.threadId]
+                if (acc == null) {
+                    map[m.threadId] = Acc(m.address, m.snippet, m.date, m.lastType).also {
+                        it.count = m.count
+                        it.unread = m.unread
+                    }
+                } else {
+                    acc.count += m.count
+                    acc.unread += m.unread
+                    if (m.date > acc.date) {
+                        acc.snippet = m.snippet
+                        acc.date = m.date
+                        acc.lastType = m.lastType
+                    }
                 }
             }
         } catch (_: Exception) {
@@ -264,7 +284,7 @@ object SmsRepo {
             }
         } catch (_: Exception) {
         }
-        return list
+        return (list + MmsRepo.loadMessages(context, threadId)).sortedBy { it.date }
     }
 
     fun getThreadId(context: Context, address: String): Long = try {
@@ -276,6 +296,7 @@ object SmsRepo {
     // ---------- Ghi / xóa ----------
 
     fun markThreadRead(context: Context, threadId: Long) {
+        MmsRepo.markRead(context, threadId)
         try {
             val values = ContentValues().apply {
                 put(Telephony.Sms.READ, 1)
@@ -292,6 +313,7 @@ object SmsRepo {
     }
 
     fun deleteThread(context: Context, threadId: Long): Boolean = try {
+        MmsRepo.deleteThread(context, threadId)
         context.contentResolver.delete(
             Telephony.Sms.CONTENT_URI,
             "${Telephony.Sms.THREAD_ID}=?",
@@ -300,6 +322,14 @@ object SmsRepo {
         true
     } catch (_: Exception) {
         false
+    }
+
+    fun deleteMessage(context: Context, msg: SmsItem): Boolean {
+        if (msg.isMms) {
+            MmsRepo.delete(context, msg.id)
+            return true
+        }
+        return deleteMessage(context, msg.id)
     }
 
     fun deleteMessage(context: Context, id: Long): Boolean = try {
@@ -357,7 +387,7 @@ object SmsRepo {
     // ---------- Gửi theo SIM ----------
 
     @Suppress("DEPRECATION")
-    private fun smsManagerFor(context: Context, subId: Int): SmsManager {
+    fun smsManagerFor(context: Context, subId: Int): SmsManager {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val base = context.getSystemService(SmsManager::class.java)
             if (subId >= 0) base.createForSubscriptionId(subId) else base
