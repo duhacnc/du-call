@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,3 +25,12 @@ jobs:
         with:
           name: CallApp-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk CallApp.apk
+          gh release create "apk-${{ github.run_number }}" CallApp.apk \
+            --title "CallApp APK #${{ github.run_number }}" \
+            --notes "Ban cai dat truc tiep cho Android. Tai file CallApp.apk ben duoi." \
+            --target "${{ github.sha }}"
