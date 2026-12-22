@@ -5,6 +5,7 @@ import {
   Calculator,
   Cloud,
   Layers,
+  Sparkles,
   Plus,
   ScanLine,
   Settings,
@@ -86,6 +87,7 @@ import { CodSettlementView } from './components/CodSettlementView';
 import { SettingsView } from './components/SettingsView';
 import { DebtFormModal } from './components/DebtFormModal';
 import { PaymentModal, type PaymentTarget } from './components/PaymentModal';
+import { DebtAssistantModal } from './components/DebtAssistantModal';
 import { ReturnVideoModal } from './components/ReturnVideoModal';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
 import {
@@ -165,6 +167,7 @@ function ShipperApp() {
   const [editingDebt, setEditingDebt] = useState<DebtRecord | null>(null);
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [zaloTarget, setZaloTarget] = useState<ZaloReminderTarget | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [returnVideoOpen, setReturnVideoOpen] = useState(false);
   const [returnInitialCode, setReturnInitialCode] = useState('');
   const [activeReturnCategory, setActiveReturnCategory] = useState<ReturnVideoCategory>('recovery');
@@ -1094,6 +1097,46 @@ function ShipperApp() {
           setEditingDebt(null);
         }}
         onSubmit={handleSaveDebtForm}
+      />
+
+      {activeTab === 'ledger' && !assistantOpen && (
+        <button
+          type="button"
+          onClick={() => setAssistantOpen(true)}
+          aria-label="Trợ lý ghi nợ"
+          className="fixed bottom-24 right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-brand px-5 text-sm font-bold text-white shadow-lg cursor-pointer lg:bottom-8"
+        >
+          <Sparkles className="h-5 w-5" />
+          Trợ lý
+        </button>
+      )}
+      <DebtAssistantModal
+        open={assistantOpen}
+        debts={debts}
+        onClose={() => setAssistantOpen(false)}
+        onCreateDebt={(c) =>
+          handleSaveDebtForm({
+            customerName: c.customerName,
+            customerPhone: c.customerPhone,
+            address: '',
+            trackingCode: '',
+            itemName: '',
+            itemPhotoDataUrl: null,
+            photoChanged: false,
+            amount: c.amount,
+            debtType: c.debtType,
+            dueDate: '',
+            note: c.note,
+          })
+        }
+        onCollect={(c) =>
+          handleConfirmPayment({
+            target: { kind: 'group', customerName: c.customerName, customerPhone: c.customerPhone, debts: c.debts },
+            amount: c.amount,
+            method: 'cash',
+            note: c.note,
+          })
+        }
       />
 
       <PaymentModal
