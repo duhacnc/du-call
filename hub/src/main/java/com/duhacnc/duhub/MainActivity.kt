@@ -1,0 +1,321 @@
+package com.duhacnc.duhub
+
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+private val Bg = Color(0xFFF3F5F7)
+private val Green = Color(0xFF07C160)
+private val GreenSoft = Color(0xFFE8F8EF)
+private val Ink = Color(0xFF161B22)
+private val InkSoft = Color(0xFF5C6672)
+private val Orange = Color(0xFFE67700)
+private val Red = Color(0xFFE53935)
+
+private const val RELEASE_API = "https://api.github.com/repos/duhacnc/du-call/releases/latest"
+
+data class HubApp(
+    val title: String,
+    val description: String,
+    val pkg: String,
+    val asset: String,
+    val letter: String
+)
+
+private val APPS = listOf(
+    HubApp("Du Call", "Ứng dụng gọi điện, ghi âm, 2 SIM", "com.duhacnc.ducall", "DuCall.apk", "C"),
+    HubApp("Du Message", "Ứng dụng nhắn tin SMS, MMS, 2 SIM", "com.duhacnc.dumsg", "DuMessage.apk", "M"),
+    HubApp("Du Call Ảo", "Gọi giả có lịch sử riêng", "com.duhacnc.ducallao", "DuCallAo.apk", "A")
+)
+
+class Release(val tag: String, val assets: Map<String, String>)
+
+private fun fetchLatest(): Release? {
+    return try {
+        val conn = URL(RELEASE_API).openConnection() as HttpURLConnection
+        conn.setRequestProperty("User-Agent", "DuHub")
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        conn.connectTimeout = 15000
+        conn.readTimeout = 15000
+        val text = conn.inputStream.bufferedReader().use { it.readText() }
+        val o = JSONObject(text)
+        val arr = o.getJSONArray("assets")
+        val map = HashMap<String, String>()
+        for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            map[a.getString("name")] = a.getString("browser_download_url")
+        }
+        Release(o.getString("tag_name"), map)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun isInstalled(context: Context, pkg: String): Boolean = try {
+    context.packageManager.getPackageInfo(pkg, 0)
+    true
+} catch (_: PackageManager.NameNotFoundException) {
+    false
+}
+
+private fun prefs(context: Context) = context.getSharedPreferences("hub", Context.MODE_PRIVATE)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { HubScreen() }
+    }
+}
+
+@Composable
+private fun HubScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var release by remember { mutableStateOf<Release?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var tick by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    fun refresh() {
+        scope.launch {
+            loading = true
+            loadFailed = false
+            val r = withContext(Dispatchers.IO) { fetchLatest() }
+            release = r
+            loadFailed = r == null
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) { refresh() }
+
+    // Cập nhật trạng thái khi quay lại từ trình cài đặt
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+
+    fun install(app: HubApp) {
+        val r = release ?: return
+        val url = r.assets[app.asset]
+        if (url == null) {
+            Toast.makeText(context, "Bản phát hành này chưa có ${app.asset}", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(context, "Hãy cho phép Du Hub cài ứng dụng, rồi bấm lại", Toast.LENGTH_LONG).show()
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+            )
+            return
+        }
+        scope.launch {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
+            val file = File(dir, "${app.asset.removeSuffix(".apk")}-${r.tag}.apk")
+            if (file.exists()) file.delete()
+            val dm = context.getSystemService(DownloadManager::class.java)
+            val id = dm.enqueue(
+                DownloadManager.Request(Uri.parse(url))
+                    .setTitle("Đang tải ${app.title}")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                    .setDestinationUri(Uri.fromFile(file))
+            )
+            busy = busy + (app.pkg to "Đang tải...")
+            var ok = false
+            while (true) {
+                delay(600)
+                val c = dm.query(DownloadManager.Query().setFilterById(id))
+                var status = -1
+                var done = 0L
+                var total = 0L
+                c.use {
+                    if (it.moveToFirst()) {
+                        status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        done = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    }
+                }
+                if (status == DownloadManager.STATUS_SUCCESSFUL) { ok = true; break }
+                if (status == DownloadManager.STATUS_FAILED || status == -1) break
+                if (total > 0) busy = busy + (app.pkg to "Đang tải ${(done * 100 / total)}%")
+            }
+            busy = busy - app.pkg
+            if (!ok) {
+                Toast.makeText(context, "Tải thất bại, kiểm tra mạng", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            prefs(context).edit().putString("tag_${app.pkg}", r.tag).apply()
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Du Hub", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(
+                    when {
+                        loading -> "Đang kiểm tra bản mới..."
+                        loadFailed -> "Không kết nối được GitHub"
+                        release != null -> "Bản mới nhất: ${release!!.tag}"
+                        else -> ""
+                    },
+                    fontSize = 13.sp,
+                    color = if (loadFailed) Red else InkSoft
+                )
+            }
+            IconButton(onClick = { refresh() }) {
+                Icon(Icons.Default.Refresh, contentDescription = "Kiểm tra lại", tint = InkSoft)
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(APPS, key = { it.pkg }) { app ->
+                @Suppress("UNUSED_VARIABLE") val t = tick
+                val installed = isInstalled(context, app.pkg)
+                val savedTag = prefs(context).getString("tag_${app.pkg}", null)
+                val latest = release?.tag
+                val hasUpdate = installed && latest != null && savedTag != latest
+                val progress = busy[app.pkg]
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(48.dp).clip(CircleShape).background(GreenSoft),
+                                contentAlignment = Alignment.Center
+                            ) { Text(app.letter, color = Green, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+                                Text(app.description, fontSize = 13.sp, color = InkSoft)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            when {
+                                progress != null -> progress
+                                !installed -> "Chưa cài"
+                                hasUpdate && savedTag != null -> "Đã cài ($savedTag) · có bản mới $latest"
+                                hasUpdate -> "Đã cài · có thể cập nhật lên $latest"
+                                else -> "Đã cài · mới nhất ${savedTag ?: ""}"
+                            },
+                            fontSize = 13.sp,
+                            color = if (hasUpdate) Orange else InkSoft
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (installed) {
+                                Button(
+                                    onClick = {
+                                        context.packageManager.getLaunchIntentForPackage(app.pkg)?.let {
+                                            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            context.startActivity(it)
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Green),
+                                    shape = RoundedCornerShape(20.dp)
+                                ) { Text("Mở") }
+                            }
+                            OutlinedButton(
+                                onClick = { install(app) },
+                                enabled = progress == null && release != null,
+                                shape = RoundedCornerShape(20.dp)
+                            ) { Text(if (installed) "Cập nhật" else "Cài đặt", color = Green) }
+                            if (installed) {
+                                TextButton(onClick = {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.pkg}"))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }) { Text("Gỡ", color = Red) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Ứng dụng mặc định", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text("Đặt Du Call làm ứng dụng gọi điện và Du Message làm ứng dụng nhắn tin.", fontSize = 13.sp, color = InkSoft)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                } catch (_: Exception) {
+                                    context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            },
+                            shape = RoundedCornerShape(20.dp)
+                        ) { Text("Mở cài đặt ứng dụng mặc định", color = Green) }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -18,3 +18,4 @@ rootProject.name = "DuCall"
 include(":app")
 include(":sms")
 include(":fakecall")
+include(":hub")

@@ -38,6 +38,7 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             sms/build/outputs/apk/debug/sms-debug.apk
             fakecall/build/outputs/apk/debug/fakecall-debug.apk
+            hub/build/outputs/apk/debug/hub-debug.apk
           retention-days: 30
 
       - name: Publish APK to Releases
@@ -47,7 +48,8 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk DuCall.apk
           cp sms/build/outputs/apk/debug/sms-debug.apk DuMessage.apk
           cp fakecall/build/outputs/apk/debug/fakecall-debug.apk DuCallAo.apk
-          gh release create "ducall-${{ github.run_number }}" DuCall.apk DuMessage.apk DuCallAo.apk \
+          cp hub/build/outputs/apk/debug/hub-debug.apk DuHub.apk
+          gh release create "ducall-${{ github.run_number }}" DuCall.apk DuMessage.apk DuCallAo.apk DuHub.apk \
             --title "DuCall + DuMessage #${{ github.run_number }}" \
             --notes "DuCall.apk la app goi dien. DuMessage.apk la app nhan tin. Tai file can cai ben duoi." \
             --target "${{ github.sha }}"
