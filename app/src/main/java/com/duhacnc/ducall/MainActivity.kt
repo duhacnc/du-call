@@ -557,6 +557,21 @@ fun OppoDialerScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 360.dp)
                     ) {
+                        val digits = dialedNumber.filter { it.isDigit() }
+                        val isSaved = digits.length >= 6 && contacts.any {
+                            val d = it.number.filter { c -> c.isDigit() }
+                            d.length >= 6 && d.takeLast(9) == digits.takeLast(9)
+                        }
+                        if (digits.length >= 3 && !isSaved) {
+                            item(key = "unknown_number_actions") {
+                                UnknownNumberActions(
+                                    number = dialedNumber,
+                                    onSave = { saveDialogNumber = dialedNumber },
+                                    onSms = { openSmsApp(context, dialedNumber) },
+                                    onZalo = { openZalo(context, dialedNumber) }
+                                )
+                            }
+                        }
                         items(filteredContacts, key = { "${it.id}_${it.number}" }) { contact ->
                             ContactRowItem(
                                 contact = contact,
@@ -1405,5 +1420,73 @@ fun openSmsApp(context: android.content.Context, number: String) {
         context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))))
     } catch (_: Exception) {
         Toast.makeText(context, "Không mở được ứng dụng nhắn tin", Toast.LENGTH_SHORT).show()
+    }
+}
+
+
+/** Mở cuộc trò chuyện Zalo với một số điện thoại (cần cài Zalo; không thì mở bằng trình duyệt). */
+fun openZalo(context: android.content.Context, number: String) {
+    var d = number.filter { it.isDigit() }
+    if (d.startsWith("0")) d = "84" + d.drop(1)
+    if (d.isEmpty()) return
+    val uri = Uri.parse("https://zalo.me/$d")
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.zing.zalo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            Toast.makeText(context, "Không mở được Zalo", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+/** Thẻ gợi ý hiện trên bàn phím khi số đang bấm chưa có trong danh bạ. */
+@Composable
+fun UnknownNumberActions(
+    number: String,
+    onSave: () -> Unit,
+    onSms: () -> Unit,
+    onZalo: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text("Số chưa có trong danh bạ", fontSize = 13.sp, color = OppoTextSecondary)
+            Text(number, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = OppoTextPrimary)
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                UnknownActionButton(Icons.Default.PersonAdd, "Thêm danh bạ", Modifier.weight(1f), onSave)
+                UnknownActionButton(Icons.Default.Sms, "Nhắn SMS", Modifier.weight(1f), onSms)
+                UnknownActionButton(Icons.Default.Chat, "Mở Zalo", Modifier.weight(1f), onZalo)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnknownActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(OppoGreenSoft)
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = OppoGreen)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(label, fontSize = 12.sp, color = OppoTextPrimary, fontWeight = FontWeight.Medium)
     }
 }
