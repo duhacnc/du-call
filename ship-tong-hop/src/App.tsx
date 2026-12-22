@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ShipBridge, isNativeApp } from './lib/shipBridge';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   BookOpen,
@@ -111,7 +110,6 @@ const NAV_ITEMS: {
   icon: typeof BookOpen;
 }[] = [
   { id: 'ledger', label: 'Sổ nợ khách', shortLabel: 'Sổ nợ', icon: BookOpen },
-  { id: 'gomdon', label: 'Gom đơn', shortLabel: 'Gom đơn', icon: Layers },
   { id: 'returns', label: 'Video', shortLabel: 'Video', icon: Video },
   { id: 'cod', label: 'Chốt COD ngày', shortLabel: 'Chốt COD', icon: Calculator },
   { id: 'settings', label: 'Cài đặt & QR', shortLabel: 'Cài đặt', icon: Settings },
@@ -171,41 +169,6 @@ function ShipperApp() {
   const [returnInitialCode, setReturnInitialCode] = useState('');
   const [activeReturnCategory, setActiveReturnCategory] = useState<ReturnVideoCategory>('recovery');
   const [globalScannerOpen, setGlobalScannerOpen] = useState(false);
-
-  const [incomingText, setIncomingText] = useState('');
-  useEffect(() => {
-    if (!isNativeApp()) return;
-    const take = () => {
-      ShipBridge.getPending()
-        .then((r) => {
-          if (r.text) {
-            setActiveTab('gomdon');
-            setIncomingText(r.text);
-          }
-        })
-        .catch(() => {});
-    };
-    take();
-    let handle: { remove: () => void } | null = null;
-    ShipBridge.addListener('pendingText', (d) => {
-      if (d.text) {
-        setActiveTab('gomdon');
-        setIncomingText(d.text);
-      }
-    })
-      .then((h) => {
-        handle = h;
-      })
-      .catch(() => {});
-    const onVis = () => {
-      if (document.visibilityState === 'visible') take();
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      document.removeEventListener('visibilitychange', onVis);
-      handle?.remove();
-    };
-  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -1001,6 +964,43 @@ function ShipperApp() {
               className="h-10 inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-white hover:bg-brand-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {activeTab === 'returns' ? (
+                <>
+                  <Video className="h-4 w-4 shrink-0" />
+                  <span className="hidden sm:inline">Quay hàng hoàn</span>
+                  <span className="sm:hidden">Quay</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span className="hidden sm:inline">Ghi nợ mới</span>
+                  <span className="sm:hidden">Ghi nợ</span>
+                </>
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Active View */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 lg:pb-10">
+          {activeTab === 'ledger' && (
+            <LedgerView
+              debts={debts}
+              onAddNew={() => {
+                setEditingDebt(null);
+                setDebtFormOpen(true);
+              }}
+              onEdit={(debt) => {
+                setEditingDebt(debt);
+                setDebtFormOpen(true);
+              }}
+              onCollect={(target) => setPaymentTarget(target)}
+              onReopen={(debt) => void handleReopenDebt(debt)}
+              onDelete={(debt) => void handleDeleteDebt(debt)}
+              onRemindZalo={(target) => setZaloTarget(target)}
+            />
+          )}
+
+          {activeTab === 'returns' ? (
                 <>
                   <Video className="h-4 w-4 shrink-0" />
                   <span className="hidden sm:inline">Quay hàng hoàn</span>
