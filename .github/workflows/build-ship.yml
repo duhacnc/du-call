@@ -73,6 +73,12 @@ jobs:
           s=s.replace('</activity>',share,1)
           open(p,'w',encoding='utf-8').write(s)
           PY
+          python3 - <<'PY'
+          g='android/app/build.gradle'
+          t=open(g,encoding='utf-8').read()
+          t=t.replace('dependencies {',"dependencies {\n    implementation 'com.google.mlkit:text-recognition:16.0.1'",1)
+          open(g,'w',encoding='utf-8').write(t)
+          PY
           mkdir -p ~/.android
           cp ../debug.keystore ~/.android/debug.keystore
 

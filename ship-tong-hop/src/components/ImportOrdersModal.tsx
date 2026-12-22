@@ -200,9 +200,28 @@ export function ImportOrdersModal({
     setErrorMessage('');
     for (const file of files.slice(0, 4)) {
       try {
-        const { base64, mimeType } = await fileToCompressedBase64(file, 1400, false);
+        const { base64, mimeType } = await fileToCompressedBase64(file, native ? 1800 : 1400, false);
+        if (native) {
+          setLoading(true);
+          setStatusMessage('Đang đọc chữ trong ảnh...');
+          const r = await ShipBridge.recognizeImage({ base64: base64.replace(/^data:[^,]+,/, '') });
+          const parsed = parseScreenCapturedText(r.text || '', zones, fallbackZoneId).map((o) => ({
+            ...o,
+            source: 'screenshot_ai' as GroupedOrderSource,
+          }));
+          setLoading(false);
+          if (parsed.length === 0) {
+            setErrorMessage('Không nhận ra đơn nào trong ảnh. Thử ảnh rõ hơn hoặc dùng Dán / Tay.');
+            setStatusMessage('');
+          } else {
+            setPreviewOrders((prev) => [...prev, ...parsed]);
+            setStatusMessage(`Đọc được ${parsed.length} đơn. Kiểm tra khu vực rồi bấm Thêm vào sổ gom đơn.`);
+          }
+          continue;
+        }
         await callExtractApi({ imageBase64: base64, mimeType }, 'screenshot_ai');
       } catch {
+        setLoading(false);
         setErrorMessage('Không đọc được tệp ảnh đã chọn.');
       }
     }

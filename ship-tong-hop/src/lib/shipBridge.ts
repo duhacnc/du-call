@@ -5,6 +5,7 @@ interface ShipBridgePlugin {
   isReaderEnabled(): Promise<{ enabled: boolean }>;
   openAccessibilitySettings(): Promise<void>;
   startReading(): Promise<void>;
+  recognizeImage(o: { base64: string }): Promise<{ text: string }>;
   addListener(
     event: 'pendingText',
     cb: (d: { text: string; kind: string }) => void,

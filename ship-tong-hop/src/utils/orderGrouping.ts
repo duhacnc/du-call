@@ -351,10 +351,13 @@ export function parseScreenCapturedText(
   if (hasCardSep) {
     for (const l of lines) blocks.push(l.split(' ¦ ').map((x) => x.trim()).filter(Boolean));
   } else {
-    // Flat lines: start a new block whenever a tracking code appears.
+    // Flat lines (OCR / plain): a new block starts when a second code or phone appears.
     let cur: string[] = [];
+    const hasPhone = (x: string) => PHONE_RE.test(x) || /\*{3,}\d{3,4}/.test(x);
     for (const l of lines) {
-      if (CODE_RE.test(l) && cur.some((x) => CODE_RE.test(x))) {
+      const newCode = CODE_RE.test(l) && cur.some((x) => CODE_RE.test(x));
+      const newPhone = hasPhone(l) && cur.some(hasPhone);
+      if (newCode || newPhone) {
         blocks.push(cur);
         cur = [];
       }

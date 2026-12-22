@@ -68,12 +68,30 @@ public class ScreenReaderService extends AccessibilityService {
         long now = System.currentTimeMillis();
         if (now - lastScan < 250) return;
         lastScan = now;
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
+        List<AccessibilityNodeInfo> roots = new ArrayList<>();
         try {
-            if (!root.getPackageName().toString().equals(p)) return;
-            scan(root, 0);
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r != null) roots.add(r);
+                }
+            }
         } catch (Throwable ignored) {
+        }
+        if (roots.isEmpty()) {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null) roots.add(r);
+        }
+        for (AccessibilityNodeInfo root : roots) {
+            try {
+                CharSequence rp = root.getPackageName();
+                if (rp == null) continue;
+                String q = rp.toString();
+                if (q.equals(getPackageName()) || q.equals("com.android.systemui")
+                        || q.toLowerCase().contains("launcher")) continue;
+                scan(root, 0);
+            } catch (Throwable ignored) {
+            }
         }
         if (counter != null) counter.setText("Xong (" + (lines.isEmpty() ? flat.size() : lines.size()) + ")");
     }
@@ -95,8 +113,9 @@ public class ScreenReaderService extends AccessibilityService {
                 return true;
             }
         }
-        if (n == 0 && node.getText() != null) {
-            String t = node.getText().toString().trim();
+        String lt = textOf(node);
+        if (n == 0 && lt != null) {
+            String t = lt;
             if (t.length() >= 2 && !t.matches(".*V\\d+\\.\\d+\\.\\d+.*") && flat.size() < 3000) flat.add(t);
         }
         return false;
@@ -112,13 +131,18 @@ public class ScreenReaderService extends AccessibilityService {
         return false;
     }
 
+    private static String textOf(AccessibilityNodeInfo node) {
+        CharSequence t = node.getText();
+        if (t == null || t.toString().trim().isEmpty()) t = node.getContentDescription();
+        if (t == null) return null;
+        String s = t.toString().trim();
+        return s.isEmpty() ? null : s;
+    }
+
     private void collect(AccessibilityNodeInfo node, List<String> out, int depth) {
         if (node == null || depth > 12 || out.size() > 30) return;
-        CharSequence t = node.getText();
-        if (t != null) {
-            String s = t.toString().trim();
-            if (s.length() >= 1) out.add(s);
-        }
+        String s = textOf(node);
+        if (s != null && s.length() >= 1) out.add(s);
         for (int i = 0; i < node.getChildCount(); i++) {
             collect(node.getChild(i), out, depth + 1);
         }
