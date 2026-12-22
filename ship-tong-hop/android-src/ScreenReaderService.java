@@ -42,6 +42,7 @@ public class ScreenReaderService extends AccessibilityService {
 
     void arm() {
         lines.clear();
+        flat.clear();
         armed = true;
         showOverlay();
         Toast.makeText(this, "Mở danh sách đơn và cuộn từ từ, xong bấm nút Xong", Toast.LENGTH_LONG).show();
@@ -49,6 +50,15 @@ public class ScreenReaderService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        try {
+            handleEvent(event);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private final LinkedHashSet<String> flat = new LinkedHashSet<>();
+
+    private void handleEvent(AccessibilityEvent event) {
         if (!armed) return;
         CharSequence pkg = event.getPackageName();
         if (pkg == null) return;
@@ -65,37 +75,38 @@ public class ScreenReaderService extends AccessibilityService {
             scan(root, 0);
         } catch (Throwable ignored) {
         }
-        if (counter != null) counter.setText("Xong (" + lines.size() + ")");
+        if (counter != null) counter.setText("Xong (" + (lines.isEmpty() ? flat.size() : lines.size()) + ")");
     }
 
-    private void scan(AccessibilityNodeInfo node, int depth) {
-        if (node == null || depth > 40 || lines.size() > 3000) return;
+    private boolean scan(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 40 || lines.size() > 3000) return false;
         int n = node.getChildCount();
-        if (n >= 1 && depth > 0 && n <= 40) {
-            List<String> texts = new ArrayList<>();
-            collect(node, texts, 0);
-            // a "card": a small subtree containing several texts
-            if (texts.size() >= 3 && texts.size() <= 25 && !node.isScrollable() && looksLikeCard(texts)) {
-                lines.add(String.join(" ¦ ", texts));
-                return;
-            }
-        }
+        boolean found = false;
         for (int i = 0; i < n; i++) {
             AccessibilityNodeInfo c = node.getChild(i);
-            if (c != null) {
-                scan(c, depth + 1);
+            if (c != null && scan(c, depth + 1)) found = true;
+        }
+        if (found) return true;
+        if (n >= 1 && depth > 0 && !node.isScrollable()) {
+            List<String> texts = new ArrayList<>();
+            collect(node, texts, 0);
+            if (texts.size() >= 3 && texts.size() <= 25 && looksLikeCard(texts)) {
+                lines.add(String.join(" ¦ ", texts));
+                return true;
             }
         }
         if (n == 0 && node.getText() != null) {
             String t = node.getText().toString().trim();
-            if (t.length() >= 2) lines.add(t);
+            if (t.length() >= 2 && !t.matches(".*V\\d+\\.\\d+\\.\\d+.*") && flat.size() < 3000) flat.add(t);
         }
+        return false;
     }
 
     private boolean looksLikeCard(List<String> texts) {
         for (String t : texts) {
             String d = t.replaceAll("[^0-9]", "");
-            if (d.length() >= 9) return true;
+            if (d.length() >= 9 && d.length() <= 14) return true;
+            if (t.matches(".*\\*{3,}\\d{3,4}.*")) return true;
             if (t.matches("(?i).*(SPXVN|JT|GHN|VTP|NJV)[A-Z0-9]{4,}.*")) return true;
         }
         return false;
@@ -160,6 +171,7 @@ public class ScreenReaderService extends AccessibilityService {
     private void finish(boolean send) {
         armed = false;
         removeOverlay();
+        if (send && lines.isEmpty() && !flat.isEmpty()) lines.addAll(flat);
         if (send && !lines.isEmpty()) {
             ShipBridgePlugin.pushPending(String.join("\n", lines), "screen");
             Intent i = new Intent(this, MainActivity.class);
@@ -170,5 +182,6 @@ public class ScreenReaderService extends AccessibilityService {
             Toast.makeText(this, "Chưa đọc được chữ nào trên màn hình", Toast.LENGTH_LONG).show();
         }
         lines.clear();
+        flat.clear();
     }
 }

@@ -333,7 +333,7 @@ const LABEL_PREFIX =
 const CODE_RE = /\b((?:SPXVN|JT|GHN|VTP|VT|NJV|SPE)[A-Z0-9._-]{4,22}|\d{10,14})\b/i;
 const PHONE_RE = /(?:\+84|\b0)[35789][\d\s.-]{7,11}\d/;
 const NOISE_RE =
-  /^(đã chọn|tất cả|lọc|tìm kiếm|quay lại|trang chủ|đơn hàng|chờ giao|đang giao|đã giao|thành công|giao thất bại|gọi|nhắn tin|bản đồ|xem thêm|chi tiết|\d{1,2}:\d{2}|\d+%)$/i;
+  /^(đã chọn|tất cả|lọc|tìm kiếm|quay lại|trang chủ|đơn hàng|chờ giao|đang giao|đã giao|thành công|giao thất bại|gọi|nhắn tin|bản đồ|xem thêm|chi tiết|\d{1,2}:\d{2}|\d+%|\d+\s*đơn|ký nhận|vấn đề|đợi phát|đợi lấy|đã xử lý|.*V\d+\.\d+\.\d+.*)$/i;
 
 /**
  * Parse text captured from another delivery app's screen (Accessibility reader) or shared text.
@@ -368,6 +368,7 @@ export function parseScreenCapturedText(
   for (const block of blocks) {
     let code = '';
     let phone = '';
+    let masked = '';
     let cod = 0;
     const addrParts: string[] = [];
     const nameParts: string[] = [];
@@ -378,6 +379,11 @@ export function parseScreenCapturedText(
       if (!code && cm) {
         code = normalizeTrackingCode(cm[1]);
         t = t.replace(cm[0], ' ').trim();
+      }
+      const mk = t.match(/\*{3,}\d{3,4}/);
+      if (mk) {
+        masked = mk[0];
+        t = t.replace(mk[0], ' ').replace(/[|｜]/g, ' ').trim();
       }
       const pm = t.match(PHONE_RE);
       if (!phone && pm) {
@@ -398,10 +404,10 @@ export function parseScreenCapturedText(
     }
     const address = addrParts.join(', ').slice(0, 180);
     const name = (nameParts[0] || '').slice(0, 100);
-    if (!code && !phone) {
+    if (!code && !phone && !masked) {
       if (!address) continue; // not an order card
     }
-    const key = code || `${phone}|${address}`;
+    const key = code || `${phone || masked}|${name}|${address}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const matched = matchZoneForAddress(`${address} ${name}`, zones);
