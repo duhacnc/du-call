@@ -76,6 +76,7 @@ jobs:
           python3 - <<'PY'
           g='android/app/build.gradle'
           t=open(g,encoding='utf-8').read()
+          t=t.replace('android {',"android {\n    signingConfigs {\n        debug {\n            storeFile file('../../../debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }",1)
           t=t.replace('dependencies {',"dependencies {\n    implementation 'com.google.mlkit:text-recognition:16.0.1'",1)
           open(g,'w',encoding='utf-8').write(t)
           PY
