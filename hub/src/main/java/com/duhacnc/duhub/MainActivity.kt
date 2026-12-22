@@ -48,7 +48,7 @@ private val InkSoft = Color(0xFF5C6672)
 private val Orange = Color(0xFFE67700)
 private val Red = Color(0xFFE53935)
 
-private const val RELEASE_API = "https://api.github.com/repos/duhacnc/du-call/releases/latest"
+private const val RELEASE_API = "https://api.github.com/repos/duhacnc/du-call/releases?per_page=40"
 
 data class HubApp(
     val title: String,
@@ -61,10 +61,14 @@ data class HubApp(
 private val APPS = listOf(
     HubApp("Du Call", "Ứng dụng gọi điện, ghi âm, 2 SIM", "com.duhacnc.ducall", "DuCall.apk", "C"),
     HubApp("Du Message", "Ứng dụng nhắn tin SMS, MMS, 2 SIM", "com.duhacnc.dumsg", "DuMessage.apk", "M"),
-    HubApp("Du Call Ảo", "Gọi giả có lịch sử riêng", "com.duhacnc.ducallao", "DuCallAo.apk", "A")
+    HubApp("Du Call Ảo", "Gọi giả có lịch sử riêng", "com.duhacnc.ducallao", "DuCallAo.apk", "A"),
+    HubApp("Ship Tổng Hợp", "Sổ nợ, gom đơn, quay hàng hoàn, chốt COD cho shipper", "com.shiptonghop.app", "ShipTongHop.apk", "S")
 )
 
-class Release(val tag: String, val assets: Map<String, String>)
+class AssetRef(val tag: String, val url: String)
+
+/** newestTag: bản phát hành mới nhất; assets: với mỗi tệp APK, bản phát hành mới nhất có chứa tệp đó. */
+class Release(val newestTag: String, val assets: Map<String, AssetRef>)
 
 private fun fetchLatest(): Release? {
     return try {
@@ -74,14 +78,22 @@ private fun fetchLatest(): Release? {
         conn.connectTimeout = 15000
         conn.readTimeout = 15000
         val text = conn.inputStream.bufferedReader().use { it.readText() }
-        val o = JSONObject(text)
-        val arr = o.getJSONArray("assets")
-        val map = HashMap<String, String>()
-        for (i in 0 until arr.length()) {
-            val a = arr.getJSONObject(i)
-            map[a.getString("name")] = a.getString("browser_download_url")
+        val releases = org.json.JSONArray(text)
+        val map = HashMap<String, AssetRef>()
+        var newest: String? = null
+        for (i in 0 until releases.length()) {
+            val o = releases.getJSONObject(i)
+            if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue
+            val tag = o.getString("tag_name")
+            if (newest == null) newest = tag
+            val arr = o.getJSONArray("assets")
+            for (j in 0 until arr.length()) {
+                val a = arr.getJSONObject(j)
+                val name = a.getString("name")
+                if (!map.containsKey(name)) map[name] = AssetRef(tag, a.getString("browser_download_url"))
+            }
         }
-        Release(o.getString("tag_name"), map)
+        Release(newest ?: "", map)
     } catch (_: Exception) {
         null
     }
@@ -137,8 +149,9 @@ private fun HubScreen() {
 
     fun install(app: HubApp) {
         val r = release ?: return
-        val url = r.assets[app.asset]
-        if (url == null) {
+        val ref = r.assets[app.asset]
+        val url = ref?.url
+        if (ref == null || url == null) {
             Toast.makeText(context, "Bản phát hành này chưa có ${app.asset}", Toast.LENGTH_LONG).show()
             return
         }
@@ -151,7 +164,7 @@ private fun HubScreen() {
         }
         scope.launch {
             val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
-            val file = File(dir, "${app.asset.removeSuffix(".apk")}-${r.tag}.apk")
+            val file = File(dir, "${app.asset.removeSuffix(".apk")}-${ref.tag}.apk")
             if (file.exists()) file.delete()
             val dm = context.getSystemService(DownloadManager::class.java)
             val id = dm.enqueue(
@@ -184,7 +197,7 @@ private fun HubScreen() {
                 Toast.makeText(context, "Tải thất bại, kiểm tra mạng", Toast.LENGTH_LONG).show()
                 return@launch
             }
-            prefs(context).edit().putString("tag_${app.pkg}", r.tag).apply()
+            prefs(context).edit().putString("tag_${app.pkg}", ref.tag).apply()
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
@@ -205,7 +218,7 @@ private fun HubScreen() {
                     when {
                         loading -> "Đang kiểm tra bản mới..."
                         loadFailed -> "Không kết nối được GitHub"
-                        release != null -> "Bản mới nhất: ${release!!.tag}"
+                        release != null -> "Bản mới nhất: ${release!!.newestTag}"
                         else -> ""
                     },
                     fontSize = 13.sp,
@@ -226,7 +239,7 @@ private fun HubScreen() {
                 @Suppress("UNUSED_VARIABLE") val t = tick
                 val installed = isInstalled(context, app.pkg)
                 val savedTag = prefs(context).getString("tag_${app.pkg}", null)
-                val latest = release?.tag
+                val latest = release?.assets?.get(app.asset)?.tag
                 val hasUpdate = installed && latest != null && savedTag != latest
                 val progress = busy[app.pkg]
 
