@@ -1,0 +1,8 @@
+{
+  "appId": "com.shiptonghop.app",
+  "appName": "Ship Tổng Hợp",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}

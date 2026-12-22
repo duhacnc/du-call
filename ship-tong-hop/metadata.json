@@ -1,0 +1,6 @@
+{
+  "name": "Sổ Nợ Shipper",
+  "description": "Ghi nợ khách, nhắc nợ qua Zalo kèm VietQR và chốt COD cuối ngày cho shipper.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

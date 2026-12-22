@@ -1,0 +1,385 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "User Settings",
+      "description": "Shipper bank account details for VietQR and Zalo reminder preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shipperName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "shipperPhone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "bankBin": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "accountName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "zaloGentleTemplate": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "zaloRemindTemplate": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "zaloOverdueTemplate": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "shipperName",
+        "shipperPhone",
+        "bankBin",
+        "bankName",
+        "accountNumber",
+        "accountName",
+        "zaloGentleTemplate",
+        "zaloRemindTemplate",
+        "zaloOverdueTemplate",
+        "updatedAt"
+      ]
+    },
+    "DebtRecord": {
+      "title": "Debt Record",
+      "description": "A customer debt order recorded by a shipper.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "trackingCode": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "itemName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "hasItemPhoto": {
+          "type": "boolean"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "debtType": {
+          "type": "string",
+          "enum": ["cod", "ship", "advance"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unpaid", "partial", "paid"]
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "customerName",
+        "customerPhone",
+        "address",
+        "trackingCode",
+        "amount",
+        "paidAmount",
+        "debtType",
+        "status",
+        "dueDate",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentEntry": {
+      "title": "Payment Entry",
+      "description": "A partial or full repayment logged against a debt record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "debtId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["cash", "transfer"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "debtId",
+        "amount",
+        "method",
+        "note",
+        "createdAt"
+      ]
+    },
+    "CodShift": {
+      "title": "COD Shift Settlement",
+      "description": "A daily COD reconciliation record closing a shipper shift.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shiftDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "orderCount": {
+          "type": "number"
+        },
+        "totalCodDue": {
+          "type": "number"
+        },
+        "cashCollected": {
+          "type": "number"
+        },
+        "transferCollected": {
+          "type": "number"
+        },
+        "debtOffset": {
+          "type": "number"
+        },
+        "expenses": {
+          "type": "number"
+        },
+        "difference": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "shiftDate",
+        "orderCount",
+        "totalCodDue",
+        "cashCollected",
+        "transferCollected",
+        "debtOffset",
+        "expenses",
+        "difference",
+        "note",
+        "createdAt"
+      ]
+    },
+    "ReturnParcel": {
+      "title": "Return Parcel Record",
+      "description": "Metadata for a return parcel video log (binary video stored locally in IndexedDB).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackingCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60
+        },
+        "courierName": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "videoCategory": {
+          "type": "string",
+          "enum": ["recovery", "inspection"]
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["no_answer", "refused", "wrong_address", "rescheduled", "damaged", "other"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "videoSizeBytes": {
+          "type": "number"
+        },
+        "videoMimeType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "locationLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "trackingCode",
+        "courierName",
+        "customerName",
+        "customerPhone",
+        "reason",
+        "note",
+        "durationSec",
+        "videoSizeBytes",
+        "videoMimeType",
+        "recordedAt",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Private shipper settings including VietQR bank info and Zalo templates."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/DebtRecord" },
+      "description": "Private customer debt records belonging to the shipper."
+    },
+    "/users/{userId}/debts/{debtId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentEntry" },
+      "description": "Repayment history subcollection for a specific debt record."
+    },
+    "/users/{userId}/codShifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/CodShift" },
+      "description": "Closed daily COD reconciliation shifts."
+    },
+    "/users/{userId}/returnParcels/{parcelId}": {
+      "schema": { "$ref": "#/entities/ReturnParcel" },
+      "description": "Metadata logs for return parcel evidence videos."
+    }
+  }
+}

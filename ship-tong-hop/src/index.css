@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #F6F2F2;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EFE9E9;
+  --color-line: #E5DCDC;
+  --color-ink: #251819;
+  --color-ink-secondary: #5E4B4C;
+  --color-ink-muted: #847071;
+
+  --color-brand: #D8141C;
+  --color-brand-hover: #B81017;
+  --color-brand-soft: #FDF0F0;
+
+  --color-ok: #15803D;
+  --color-ok-soft: #ECFDF3;
+  --color-warn: #B45309;
+  --color-warn-soft: #FEF6E7;
+  --color-danger: #B91C1C;
+  --color-danger-soft: #FEF2F2;
+  --color-zalo: #0068FF;
+  --color-zalo-hover: #0055D4;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

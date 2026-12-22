@@ -1,0 +1,414 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidAmount(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000000000;
+    }
+
+    function isValidSignedAmount(val) {
+      return (val is int || val is float) && val >= -1000000000 && val <= 1000000000;
+    }
+
+    // Validation Blueprint: UserSettings
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'shipperName', 'shipperPhone', 'bankBin', 'bankName',
+          'accountNumber', 'accountName', 'zaloGentleTemplate',
+          'zaloRemindTemplate', 'zaloOverdueTemplate', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'shipperName', 'shipperPhone', 'bankBin', 'bankName',
+          'accountNumber', 'accountName', 'zaloGentleTemplate',
+          'zaloRemindTemplate', 'zaloOverdueTemplate', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isBoundedString(data.shipperName, 0, 80)
+        && isBoundedString(data.shipperPhone, 0, 20)
+        && isBoundedString(data.bankBin, 0, 12)
+        && isBoundedString(data.bankName, 0, 80)
+        && isBoundedString(data.accountNumber, 0, 32)
+        && isBoundedString(data.accountName, 0, 80)
+        && isBoundedString(data.zaloGentleTemplate, 0, 600)
+        && isBoundedString(data.zaloRemindTemplate, 0, 600)
+        && isBoundedString(data.zaloOverdueTemplate, 0, 600)
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: DebtRecord
+    function isValidDebtStatus(data) {
+      return (data.status == 'unpaid' && data.paidAmount == 0)
+        || (data.status == 'partial' && data.paidAmount > 0 && data.paidAmount < data.amount)
+        || (data.status == 'paid' && data.paidAmount == data.amount);
+    }
+
+    function isValidDebt(data, userId, debtId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'customerName', 'customerPhone', 'address',
+          'trackingCode', 'amount', 'paidAmount', 'debtType', 'status',
+          'dueDate', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'customerName', 'customerPhone', 'address',
+          'trackingCode', 'itemName', 'hasItemPhoto', 'amount', 'paidAmount', 'debtType', 'status',
+          'dueDate', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == debtId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isBoundedString(data.customerName, 1, 100)
+        && isBoundedString(data.customerPhone, 0, 20)
+        && isBoundedString(data.address, 0, 180)
+        && isBoundedString(data.trackingCode, 0, 60)
+        && (!('itemName' in data) || isBoundedString(data.itemName, 0, 120))
+        && (!('hasItemPhoto' in data) || data.hasItemPhoto is bool)
+        && isValidAmount(data.amount)
+        && data.amount > 0
+        && isValidAmount(data.paidAmount)
+        && data.paidAmount <= data.amount
+        && data.debtType in ['cod', 'ship', 'advance']
+        && data.status in ['unpaid', 'partial', 'paid']
+        && isValidDebtStatus(data)
+        && isBoundedString(data.dueDate, 0, 20)
+        && isBoundedString(data.note, 0, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PaymentEntry
+    function isValidPayment(data, userId, debtId, paymentId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'debtId', 'amount', 'method', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'debtId', 'amount', 'method', 'note', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == paymentId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.debtId)
+        && data.debtId == debtId
+        && isValidAmount(data.amount)
+        && data.amount > 0
+        && data.method in ['cash', 'transfer']
+        && isBoundedString(data.note, 0, 200)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: CodShift
+    function isValidCodShift(data, userId, shiftId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'shiftDate', 'orderCount', 'totalCodDue',
+          'cashCollected', 'transferCollected', 'debtOffset', 'expenses',
+          'difference', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'shiftDate', 'orderCount', 'totalCodDue',
+          'cashCollected', 'transferCollected', 'debtOffset', 'expenses',
+          'difference', 'note', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == shiftId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isBoundedString(data.shiftDate, 1, 20)
+        && (data.orderCount is int || data.orderCount is float)
+        && data.orderCount >= 0
+        && data.orderCount <= 10000
+        && isValidAmount(data.totalCodDue)
+        && isValidAmount(data.cashCollected)
+        && isValidAmount(data.transferCollected)
+        && isValidAmount(data.debtOffset)
+        && isValidAmount(data.expenses)
+        && isValidSignedAmount(data.difference)
+        && isBoundedString(data.note, 0, 300)
+        && data.createdAt is timestamp;
+    }
+
+    // Private shipper profile & VietQR/Zalo settings
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(profileId) && profileId == 'settings';
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(profileId)
+        && profileId == 'settings'
+        && isValidUserSettings(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(profileId)
+        && profileId == 'settings'
+        && isValidUserSettings(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'shipperName', 'shipperPhone', 'bankBin', 'bankName',
+          'accountNumber', 'accountName', 'zaloGentleTemplate',
+          'zaloRemindTemplate', 'zaloOverdueTemplate', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Private customer debt ledger
+    match /users/{userId}/debts/{debtId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(debtId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(debtId)
+        && isValidDebt(incoming(), userId, debtId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(debtId)
+        && isValidDebt(incoming(), userId, debtId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Record payment (only when debt is not yet paid)
+          (existing().status != 'paid'
+            && incoming().paidAmount > existing().paidAmount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'status', 'updatedAt']))
+          ||
+          // Action 2: Edit debt details (only when debt is not yet paid)
+          (existing().status != 'paid'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerName', 'customerPhone', 'address', 'trackingCode',
+              'itemName', 'hasItemPhoto', 'amount', 'debtType', 'dueDate', 'note', 'status', 'updatedAt'
+            ]))
+          ||
+          // Action 3: Reopen a paid debt if marked by mistake
+          (existing().status == 'paid'
+            && incoming().paidAmount < existing().paidAmount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'status', 'note', 'updatedAt']))
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(debtId) && existing().ownerId == request.auth.uid;
+
+      // Repayment history subcollection with Master Gate
+      match /payments/{paymentId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(debtId)
+          && isValidId(paymentId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/users/$(userId)/debts/$(debtId)).data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(debtId)
+          && isValidId(paymentId)
+          && isValidPayment(incoming(), userId, debtId, paymentId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/debts/$(debtId))
+          && get(/databases/$(database)/documents/users/$(userId)/debts/$(debtId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(debtId)
+          && isValidId(paymentId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // Closed daily COD reconciliation shifts
+    match /users/{userId}/codShifts/{shiftId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(shiftId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(shiftId)
+        && isValidCodShift(incoming(), userId, shiftId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(shiftId)
+        && isValidCodShift(incoming(), userId, shiftId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'shiftDate', 'orderCount', 'totalCodDue', 'cashCollected',
+          'transferCollected', 'debtOffset', 'expenses', 'difference', 'note'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(shiftId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprint: ReturnParcel (metadata only; video blob stays in IndexedDB)
+    function isValidReturnParcel(data, userId, parcelId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'trackingCode', 'courierName', 'customerName',
+          'customerPhone', 'reason', 'note', 'durationSec', 'videoSizeBytes',
+          'videoMimeType', 'recordedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'trackingCode', 'courierName', 'customerName',
+          'customerPhone', 'videoCategory', 'reason', 'note', 'durationSec', 'videoSizeBytes',
+          'videoMimeType', 'photoCount', 'locationLabel', 'fileName', 'recordedAt', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == parcelId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isBoundedString(data.trackingCode, 3, 60)
+        && isBoundedString(data.courierName, 0, 40)
+        && isBoundedString(data.customerName, 0, 100)
+        && isBoundedString(data.customerPhone, 0, 20)
+        && (!('videoCategory' in data) || data.videoCategory in ['recovery', 'inspection'])
+        && data.reason in ['no_answer', 'refused', 'wrong_address', 'rescheduled', 'damaged', 'other']
+        && isBoundedString(data.note, 0, 300)
+        && (data.durationSec is int || data.durationSec is float)
+        && data.durationSec >= 0 && data.durationSec <= 3600
+        && (data.videoSizeBytes is int || data.videoSizeBytes is float)
+        && data.videoSizeBytes >= 0 && data.videoSizeBytes <= 500000000
+        && isBoundedString(data.videoMimeType, 0, 60)
+        && (!('photoCount' in data) || ((data.photoCount is int || data.photoCount is float) && data.photoCount >= 0 && data.photoCount <= 12))
+        && (!('locationLabel' in data) || isBoundedString(data.locationLabel, 0, 160))
+        && (!('fileName' in data) || isBoundedString(data.fileName, 0, 120))
+        && isBoundedString(data.recordedAt, 0, 40)
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId}/returnParcels/{parcelId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(parcelId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(parcelId)
+        && isValidReturnParcel(incoming(), userId, parcelId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(parcelId)
+        && isValidReturnParcel(incoming(), userId, parcelId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'trackingCode', 'courierName', 'customerName', 'customerPhone', 'videoCategory', 'reason', 'note',
+          'photoCount', 'locationLabel', 'fileName'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(parcelId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Delivery area zones for Gom Đơn
+    function isValidDeliveryZone(data, userId, zoneId) {
+      return data.keys().hasAll(['id', 'ownerId', 'code', 'name', 'keywords', 'sortOrder', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'code', 'name', 'keywords', 'sortOrder', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == zoneId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isBoundedString(data.code, 1, 4)
+        && isBoundedString(data.name, 1, 60)
+        && data.keywords is list
+        && data.keywords.size() <= 30
+        && (data.sortOrder is int || data.sortOrder is float)
+        && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId}/deliveryZones/{zoneId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(zoneId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(zoneId)
+        && isValidDeliveryZone(incoming(), userId, zoneId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(zoneId)
+        && isValidDeliveryZone(incoming(), userId, zoneId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'keywords', 'sortOrder']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(zoneId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Grouped daily delivery orders for Gom Đơn
+    function isValidGroupedOrder(data, userId, orderId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'zoneId', 'orderDate', 'trackingCode', 'courierName',
+          'customerName', 'customerPhone', 'address', 'codAmount', 'status',
+          'source', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'zoneId', 'orderDate', 'trackingCode', 'courierName',
+          'customerName', 'customerPhone', 'address', 'codAmount', 'status',
+          'source', 'note', 'createdAt', 'deliveredAt'
+        ])
+        && isValidId(data.id)
+        && data.id == orderId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isBoundedString(data.zoneId, 1, 128)
+        && isBoundedString(data.orderDate, 1, 20)
+        && isBoundedString(data.trackingCode, 0, 60)
+        && isBoundedString(data.courierName, 0, 40)
+        && isBoundedString(data.customerName, 0, 100)
+        && isBoundedString(data.customerPhone, 0, 20)
+        && isBoundedString(data.address, 0, 180)
+        && isValidAmount(data.codAmount)
+        && data.status in ['pending', 'delivered']
+        && data.source in ['screen_scan', 'screenshot_ai', 'paste', 'manual', 'barcode']
+        && isBoundedString(data.note, 0, 300)
+        && data.createdAt is timestamp
+        && (!('deliveredAt' in data) || isBoundedString(data.deliveredAt, 0, 40));
+    }
+
+    match /users/{userId}/groupedOrders/{orderId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(orderId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(orderId)
+        && isValidGroupedOrder(incoming(), userId, orderId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(orderId)
+        && isValidGroupedOrder(incoming(), userId, orderId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'zoneId', 'trackingCode', 'courierName', 'customerName', 'customerPhone',
+          'address', 'codAmount', 'status', 'note', 'deliveredAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(orderId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
