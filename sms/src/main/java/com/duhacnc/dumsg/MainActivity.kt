@@ -62,6 +62,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -647,6 +648,7 @@ private fun ConversationScreen(
     var userPicked by remember(target.threadId) { mutableStateOf(false) }
     var local by remember { mutableIntStateOf(0) }
     var menuMsg by remember { mutableStateOf<SmsItem?>(null) }
+    var detailMsg by remember { mutableStateOf<SmsItem?>(null) }
     var showMore by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var attachments by remember(target.threadId) { mutableStateOf<List<Uri>>(emptyList()) }
@@ -982,12 +984,57 @@ private fun ConversationScreen(
         }
     }
 
+    detailMsg?.let { m ->
+        val incoming = m.type == SmsRepo.TYPE_INBOX
+        val number = m.address.ifBlank { target.address }
+        val who = SmsRepo.nameFor(contactMap, number)
+        val dayFmt = SimpleDateFormat("EEEE, dd/MM/yyyy", ViLocale)
+        val timeFmt = SimpleDateFormat("HH:mm:ss", ViLocale)
+        val sim = sims.firstOrNull { it.subId == m.subId }
+        val statusText = when (m.type) {
+            SmsRepo.TYPE_INBOX -> "Đã nhận"
+            SmsRepo.TYPE_SENT -> "Đã gửi"
+            SmsRepo.TYPE_FAILED -> "Gửi lỗi"
+            SmsRepo.TYPE_OUTBOX, SmsRepo.TYPE_QUEUED -> "Đang gửi"
+            else -> "Tin nhắn"
+        }
+        val rows = buildList {
+            add((if (incoming) "Người gửi" else "Người nhận") to (who ?: "Chưa lưu trong danh bạ"))
+            add("Số điện thoại" to number)
+            add((if (incoming) "Ngày nhận" else "Ngày gửi") to dayFmt.format(Date(m.date)).replaceFirstChar { it.uppercase() })
+            add((if (incoming) "Giờ nhận" else "Giờ gửi") to timeFmt.format(Date(m.date)))
+            add("Trạng thái" to statusText)
+            if (sim != null) add("SIM" to "SIM ${sim.slot} · ${sim.label}")
+            add("Loại" to if (m.isMms) "MMS" else "SMS")
+            if (m.body.isNotEmpty()) add("Độ dài" to "${m.body.length} ký tự")
+        }
+        AlertDialog(
+            onDismissRequest = { detailMsg = null },
+            title = { Text("Chi tiết tin nhắn", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    rows.forEach { (label, value) ->
+                        Row(modifier = Modifier.padding(vertical = 5.dp)) {
+                            Text(label, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.width(110.dp))
+                            Text(value, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { detailMsg = null }) { Text("Đóng") } }
+        )
+    }
+
     menuMsg?.let { m ->
         AlertDialog(
             onDismissRequest = { menuMsg = null },
             title = { Text("Tin nhắn", fontWeight = FontWeight.Bold) },
             text = {
                 Column {
+                    MenuRow(Icons.Default.Info, "Xem chi tiết") {
+                        detailMsg = m
+                        menuMsg = null
+                    }
                     MenuRow(Icons.Default.ContentCopy, "Sao chép") {
                         val cm = context.getSystemService(ClipboardManager::class.java)
                         cm.setPrimaryClip(ClipData.newPlainText("sms", m.body))
