@@ -168,6 +168,7 @@ function ShipperApp() {
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [zaloTarget, setZaloTarget] = useState<ZaloReminderTarget | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [debtPrefill, setDebtPrefill] = useState<{ customerName: string; customerPhone: string; address: string } | null>(null);
   const [returnVideoOpen, setReturnVideoOpen] = useState(false);
   const [returnInitialCode, setReturnInitialCode] = useState('');
   const [activeReturnCategory, setActiveReturnCategory] = useState<ReturnVideoCategory>('recovery');
@@ -988,7 +989,13 @@ function ShipperApp() {
           {activeTab === 'ledger' && (
             <LedgerView
               debts={debts}
+              onAddForCustomer={(c) => {
+                setEditingDebt(null);
+                setDebtPrefill(c);
+                setDebtFormOpen(true);
+              }}
               onAddNew={() => {
+                setDebtPrefill(null);
                 setEditingDebt(null);
                 setDebtFormOpen(true);
               }}
@@ -1092,9 +1099,11 @@ function ShipperApp() {
       <DebtFormModal
         open={debtFormOpen}
         editingDebt={editingDebt}
+        prefill={debtPrefill}
         onClose={() => {
           setDebtFormOpen(false);
           setEditingDebt(null);
+          setDebtPrefill(null);
         }}
         onSubmit={handleSaveDebtForm}
       />

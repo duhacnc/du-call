@@ -15,6 +15,7 @@ import { BarcodeScannerModal } from './BarcodeScannerModal';
 interface DebtFormModalProps {
   open: boolean;
   editingDebt: DebtRecord | null;
+  prefill?: { customerName: string; customerPhone: string; address: string } | null;
   onClose: () => void;
   onSubmit: (payload: {
     customerName: string;
@@ -42,6 +43,7 @@ function offsetDate(days: number): string {
 export function DebtFormModal({
   open,
   editingDebt,
+  prefill,
   onClose,
   onSubmit,
 }: DebtFormModalProps) {
@@ -86,9 +88,9 @@ export function DebtFormModal({
         });
       }
     } else {
-      setCustomerName('');
-      setCustomerPhone('');
-      setAddress('');
+      setCustomerName(prefill?.customerName || '');
+      setCustomerPhone(prefill?.customerPhone || '');
+      setAddress(prefill?.address || '');
       setTrackingCode('');
       setItemName('');
       setItemPhotoDataUrl(null);
@@ -101,7 +103,7 @@ export function DebtFormModal({
     return () => {
       active = false;
     };
-  }, [open, editingDebt]);
+  }, [open, editingDebt, prefill]);
 
   if (!open) return null;
 
