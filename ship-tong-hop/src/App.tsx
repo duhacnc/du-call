@@ -1000,60 +1000,6 @@ function ShipperApp() {
             />
           )}
 
-          {activeTab === 'returns' ? (
-                <>
-                  <Video className="h-4 w-4 shrink-0" />
-                  <span className="hidden sm:inline">Quay hàng hoàn</span>
-                  <span className="sm:hidden">Quay</span>
-                </>
-              ) : (
-                <>
-                  <Plus className="h-4 w-4 shrink-0" />
-                  <span className="hidden sm:inline">Ghi nợ mới</span>
-                  <span className="sm:hidden">Ghi nợ</span>
-                </>
-              )}
-            </button>
-          </div>
-        </header>
-
-        {/* Active View */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 lg:pb-10">
-          {activeTab === 'ledger' && (
-            <LedgerView
-              debts={debts}
-              onAddNew={() => {
-                setEditingDebt(null);
-                setDebtFormOpen(true);
-              }}
-              onEdit={(debt) => {
-                setEditingDebt(debt);
-                setDebtFormOpen(true);
-              }}
-              onCollect={(target) => setPaymentTarget(target)}
-              onReopen={(debt) => void handleReopenDebt(debt)}
-              onDelete={(debt) => void handleDeleteDebt(debt)}
-              onRemindZalo={(target) => setZaloTarget(target)}
-            />
-          )}
-
-          {activeTab === 'gomdon' && (
-            <OrderGroupingView
-              zones={zones}
-              orders={groupedOrders}
-              onSaveZones={handleSaveZones}
-              onAddOrders={handleAddGroupedOrders}
-              onToggleOrderStatus={handleToggleGroupedOrderStatus}
-              onMoveOrderZone={handleMoveGroupedOrderZone}
-              onDeleteOrder={handleDeleteGroupedOrder}
-              onClearTodayOrders={handleClearTodayGroupedOrders}
-              onPushToDebt={handlePushGroupedOrderToDebt}
-              onNotify={showToast}
-              incomingText={incomingText}
-              onIncomingConsumed={() => setIncomingText('')}
-            />
-          )}
-
           {activeTab === 'returns' && (
             <ReturnParcelsView
               parcels={returnParcels}
