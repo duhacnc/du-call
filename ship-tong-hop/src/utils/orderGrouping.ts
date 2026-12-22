@@ -345,29 +345,43 @@ export function parseScreenCapturedText(
   zones: DeliveryZone[],
   fallbackZoneId: string,
 ): ParsedImportedOrder[] {
-  const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const blocks: string[][] = [];
-  const hasCardSep = lines.some((l) => l.includes(' ¦ '));
-  if (hasCardSep) {
-    for (const l of lines) blocks.push(l.split(' ¦ ').map((x) => x.trim()).filter(Boolean));
-  } else {
-    // Flat lines (OCR / plain): a new block starts when a second code or phone appears.
+  const MASK = /[*•＊]{3,}\d{3,4}/;
+  const hasPhoneLike = (x: string) => PHONE_RE.test(x) || MASK.test(x);
+  const flatBlocks = (lines: string[]): string[][] => {
+    const out: string[][] = [];
     let cur: string[] = [];
-    const hasPhone = (x: string) => PHONE_RE.test(x) || /\*{3,}\d{3,4}/.test(x);
     for (const l of lines) {
       const newCode = CODE_RE.test(l) && cur.some((x) => CODE_RE.test(x));
-      const newPhone = hasPhone(l) && cur.some(hasPhone);
+      const newPhone = hasPhoneLike(l) && cur.some(hasPhoneLike);
       if (newCode || newPhone) {
-        blocks.push(cur);
+        out.push(cur);
         cur = [];
       }
       cur.push(l);
     }
-    if (cur.length) blocks.push(cur);
+    if (cur.length) out.push(cur);
+    return out;
+  };
+  const splitLines = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const blocks: string[][] = [];
+  if (rawText.includes('\f')) {
+    // OCR frames from the screen reader: drop blocks cut off at the top (no identity).
+    for (const frame of rawText.split('\f')) {
+      for (const bl of flatBlocks(splitLines(frame))) {
+        if (bl.some((x) => CODE_RE.test(x) || hasPhoneLike(x))) blocks.push(bl);
+      }
+    }
+  } else {
+    const lines = splitLines(rawText);
+    if (lines.some((l) => l.includes(' ¦ '))) {
+      for (const l of lines) blocks.push(l.split(' ¦ ').map((x) => x.trim()).filter(Boolean));
+    } else {
+      blocks.push(...flatBlocks(lines));
+    }
   }
 
   const results: ParsedImportedOrder[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   for (const block of blocks) {
     let code = '';
     let phone = '';
@@ -383,7 +397,7 @@ export function parseScreenCapturedText(
         code = normalizeTrackingCode(cm[1]);
         t = t.replace(cm[0], ' ').trim();
       }
-      const mk = t.match(/\*{3,}\d{3,4}/);
+      const mk = t.match(MASK);
       if (mk) {
         masked = mk[0];
         t = t.replace(mk[0], ' ').replace(/[|｜]/g, ' ').trim();
@@ -410,9 +424,21 @@ export function parseScreenCapturedText(
     if (!code && !phone && !masked) {
       if (!address) continue; // not an order card
     }
-    const key = code || `${phone || masked}|${name}|${address}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const nameKey = name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const key = code || (masked ? `${masked}|${nameKey}` : `${phone}|${address}`);
+    const prevIdx = seen.get(key);
+    if (prevIdx !== undefined) {
+      const prev = results[prevIdx];
+      if (address.length > prev.address.length) {
+        prev.address = address;
+        const m2 = matchZoneForAddress(`${address} ${prev.customerName}`, zones);
+        if (m2) prev.suggestedZoneId = m2.id;
+      }
+      if (!prev.codAmount && cod) prev.codAmount = cod;
+      if (!prev.customerPhone && phone) prev.customerPhone = phone;
+      continue;
+    }
+    seen.set(key, results.length);
     const matched = matchZoneForAddress(`${address} ${name}`, zones);
     results.push({
       trackingCode: code,

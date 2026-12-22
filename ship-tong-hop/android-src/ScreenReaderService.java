@@ -5,6 +5,18 @@ import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.Bitmap;
+import android.hardware.HardwareBuffer;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import java.util.Collections;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -24,6 +36,85 @@ public class ScreenReaderService extends AccessibilityService {
     private View overlay;
     private TextView counter;
     private long lastScan = 0;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final List<String> frames = new ArrayList<>();
+    private final LinkedHashSet<String> ocrIds = new LinkedHashSet<>();
+    private boolean shooting = false;
+    private TextRecognizer recognizer;
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (!armed) return;
+            try {
+                capture();
+            } catch (Throwable ignored) {
+            }
+            handler.postDelayed(this, 1600);
+        }
+    };
+
+    private boolean foregroundIsOther() {
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r != null && r.getPackageName() != null) {
+                        String q = r.getPackageName().toString().toLowerCase();
+                        return !(q.equals(getPackageName()) || q.contains("launcher") || q.contains("systemui"));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    private void capture() {
+        if (Build.VERSION.SDK_INT < 30 || shooting || !foregroundIsOther()) return;
+        shooting = true;
+        takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            @Override
+            public void onSuccess(ScreenshotResult res) {
+                try {
+                    HardwareBuffer hb = res.getHardwareBuffer();
+                    Bitmap hw = Bitmap.wrapHardwareBuffer(hb, res.getColorSpace());
+                    Bitmap bmp = hw.copy(Bitmap.Config.ARGB_8888, false);
+                    hb.close();
+                    if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                    recognizer.process(InputImage.fromBitmap(bmp, 0))
+                        .addOnSuccessListener(t -> {
+                            shooting = false;
+                            if (!armed) return;
+                            List<Text.Line> ls = new ArrayList<>();
+                            for (Text.TextBlock b : t.getTextBlocks()) ls.addAll(b.getLines());
+                            Collections.sort(ls, (x, y) -> {
+                                android.graphics.Rect a = x.getBoundingBox();
+                                android.graphics.Rect c = y.getBoundingBox();
+                                if (a == null || c == null) return 0;
+                                return Long.compare((a.top / 28) * 100000L + a.left, (c.top / 28) * 100000L + c.left);
+                            });
+                            StringBuilder sb = new StringBuilder();
+                            for (Text.Line l : ls) {
+                                String tx = l.getText();
+                                sb.append(tx).append('\n');
+                                if (tx.matches(".*[*•]{3,}\\d{3,4}.*") || tx.matches("(?i).*(SPXVN|JT|GHN|VTP|NJV)[A-Z0-9]{4,}.*")
+                                        || tx.replaceAll("[^0-9]", "").length() >= 10) ocrIds.add(tx);
+                            }
+                            frames.add(sb.toString());
+                            if (counter != null) counter.setText("Xong (" + ocrIds.size() + ")");
+                        })
+                        .addOnFailureListener(e -> shooting = false);
+                } catch (Throwable e) {
+                    shooting = false;
+                }
+            }
+
+            @Override
+            public void onFailure(int errorCode) {
+                shooting = false;
+            }
+        });
+    }
 
     @Override
     protected void onServiceConnected() {
@@ -43,7 +134,12 @@ public class ScreenReaderService extends AccessibilityService {
     void arm() {
         lines.clear();
         flat.clear();
+        frames.clear();
+        ocrIds.clear();
+        shooting = false;
         armed = true;
+        handler.removeCallbacks(tick);
+        handler.postDelayed(tick, 2500);
         showOverlay();
         Toast.makeText(this, "Mở danh sách đơn và cuộn từ từ, xong bấm nút Xong", Toast.LENGTH_LONG).show();
     }
@@ -194,7 +290,19 @@ public class ScreenReaderService extends AccessibilityService {
 
     private void finish(boolean send) {
         armed = false;
+        handler.removeCallbacks(tick);
         removeOverlay();
+        if (send && !frames.isEmpty()) {
+            ShipBridgePlugin.pushPending(String.join("\f", frames), "screen");
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(i);
+            frames.clear();
+            lines.clear();
+            flat.clear();
+            return;
+        }
         if (send && lines.isEmpty() && !flat.isEmpty()) lines.addAll(flat);
         if (send && !lines.isEmpty()) {
             ShipBridgePlugin.pushPending(String.join("\n", lines), "screen");
