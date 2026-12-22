@@ -330,20 +330,19 @@ private fun CallScreen(number: String, name: String?, onFinished: (Long, Long) -
     var showKeypad by remember { mutableStateOf(false) }
     var ended by remember { mutableStateOf(false) }
 
-    // Tiếng chuông chờ khi đang đổ chuông
+    // Tiếng chuông chờ khi đang đổ chuông, tắt khi bắt máy
+    val tone = remember { try { ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70) } catch (_: Throwable) { null } }
     DisposableEffect(Unit) {
-        val tone = try { ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70) } catch (_: Throwable) { null }
         try { tone?.startTone(ToneGenerator.TONE_SUP_RINGTONE) } catch (_: Throwable) {}
         onDispose {
             try { tone?.stopTone(); tone?.release() } catch (_: Throwable) {}
         }
     }
-    var toneStopped by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         delay(answerAfterMs)
         connectedAt = System.currentTimeMillis()
-        toneStopped = true
+        try { tone?.stopTone() } catch (_: Throwable) {}
         while (true) {
             elapsed = (System.currentTimeMillis() - connectedAt) / 1000L
             delay(250L)
