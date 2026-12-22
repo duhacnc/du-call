@@ -10,7 +10,7 @@ import {
   Settings,
   Video,
 } from 'lucide-react';
-import mascotAvatar from './assets/images/shipper_mascot_avatar_1797846042203.jpg';
+import mascotAvatar from './assets/images/ship_rider_icon.png';
 import {
   auth,
   createCodShiftInCloud,
@@ -849,7 +849,7 @@ function ShipperApp() {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-surface border-r border-line">
         <div className="flex items-center gap-3 px-5 h-16 border-b border-line">
-          <div className="h-9 w-9 rounded-full overflow-hidden border border-line shrink-0 bg-canvas">
+          <div className="h-9 w-9 rounded-xl overflow-hidden shrink-0 bg-canvas">
             <img
               src={mascotAvatar}
               alt="Ship Tổng Hợp"
@@ -918,7 +918,7 @@ function ShipperApp() {
         {/* Top Header */}
         <header className="sticky top-0 z-30 h-14 lg:h-16 bg-surface/95 backdrop-blur-sm border-b border-line flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 rounded-full overflow-hidden border border-line shrink-0 lg:hidden bg-canvas">
+            <div className="h-9 w-9 rounded-xl overflow-hidden shrink-0 lg:hidden bg-canvas">
               <img
                 src={mascotAvatar}
                 alt="Ship Tổng Hợp"
@@ -926,9 +926,8 @@ function ShipperApp() {
                 referrerPolicy="no-referrer"
               />
             </div>
-            <h1 className="text-base sm:text-lg font-bold text-ink truncate">
-              <span className="sm:hidden">{activePageShortTitle}</span>
-              <span className="hidden sm:inline">{activePageTitle}</span>
+            <h1 className="text-base sm:text-lg font-extrabold text-brand truncate">
+              Ship Tổng Hợp
             </h1>
           </div>
 

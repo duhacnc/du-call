@@ -1,5 +1,5 @@
 import { X, Cloud, ShieldCheck, Loader2 } from 'lucide-react';
-import mascotAvatar from '../assets/images/shipper_mascot_avatar_1797846042203.jpg';
+import mascotAvatar from '../assets/images/ship_rider_icon.png';
 
 interface AuthModalProps {
   open: boolean;
@@ -39,7 +39,7 @@ export function AuthModal({
         </button>
 
         <div className="flex flex-col items-center text-center pt-2">
-          <div className="h-20 w-20 rounded-full overflow-hidden border border-line bg-canvas mb-3">
+          <div className="h-20 w-20 rounded-2xl overflow-hidden bg-canvas mb-3">
             <img
               src={mascotAvatar}
               alt="Linh vật Ship Tổng Hợp"
