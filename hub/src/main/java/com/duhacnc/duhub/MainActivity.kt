@@ -61,7 +61,6 @@ data class HubApp(
 private val APPS = listOf(
     HubApp("Du Call", "Ứng dụng gọi điện, ghi âm, 2 SIM", "com.duhacnc.ducall", "DuCall.apk", "C"),
     HubApp("Du Message", "Ứng dụng nhắn tin SMS, MMS, 2 SIM", "com.duhacnc.dumsg", "DuMessage.apk", "M"),
-    HubApp("Du Call Ảo", "Gọi giả có lịch sử riêng", "com.duhacnc.ducallao", "DuCallAo.apk", "A"),
     HubApp("Ship Tổng Hợp", "Sổ nợ, gom đơn, quay hàng hoàn, chốt COD cho shipper", "com.shiptonghop.app", "ShipTongHop.apk", "S")
 )
 

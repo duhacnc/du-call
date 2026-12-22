@@ -7,7 +7,6 @@
     <queries>
         <package android:name="com.duhacnc.ducall" />
         <package android:name="com.duhacnc.dumsg" />
-        <package android:name="com.duhacnc.ducallao" />
         <package android:name="com.shiptonghop.app" />
     </queries>
 
