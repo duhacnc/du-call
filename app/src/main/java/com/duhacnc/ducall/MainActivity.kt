@@ -979,6 +979,18 @@ fun ContactRowItem(
                     color = OppoTextSecondary
                 )
             }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { openZalo(ctx, contact.number) }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(Icons.Default.Chat, contentDescription = "Thử mở Zalo", tint = Color(0xFF0068FF))
+                Text("Zalo", fontSize = 10.sp, color = Color(0xFF0068FF))
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             Icon(Icons.Default.Call, contentDescription = "Gọi", tint = OppoGreen)
         }
     }
@@ -1464,7 +1476,7 @@ fun UnknownNumberActions(
             ) {
                 UnknownActionButton(Icons.Default.PersonAdd, "Thêm danh bạ", Modifier.weight(1f), onSave)
                 UnknownActionButton(Icons.Default.Sms, "Nhắn SMS", Modifier.weight(1f), onSms)
-                UnknownActionButton(Icons.Default.Chat, "Mở Zalo", Modifier.weight(1f), onZalo)
+                UnknownActionButton(Icons.Default.Chat, "Thử mở Zalo", Modifier.weight(1f), onZalo)
             }
         }
     }
