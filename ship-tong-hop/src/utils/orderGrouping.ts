@@ -325,3 +325,97 @@ export function buildReturnPhotoFileName(
   const s = String(valid.getSeconds()).padStart(2, '0');
   return `${safeCode}_${day}-${month}-${year}_${h}-${m}-${s}_anh${index + 1}.jpg`;
 }
+
+const ADDRESS_HINT =
+  /(đường|phố|phường|xã|quận|huyện|thôn|xóm|ấp|tổ\s*\d|ngõ|ngách|khu|tp\.?|thành phố|tỉnh|bản|làng|số\s*\d|\bkp\b|\bp\.\s*\d|\bq\.\s*\d)/i;
+const LABEL_PREFIX =
+  /^(mã vận đơn|mã đơn|vận đơn|mã|người nhận|khách hàng|khách|tên|sđt|điện thoại|số điện thoại|đt|địa chỉ|đ\/c|địa chỉ giao|thu hộ|cod|tiền thu hộ|thu)\s*[:：-]?\s*/i;
+const CODE_RE = /\b((?:SPXVN|JT|GHN|VTP|VT|NJV|SPE)[A-Z0-9._-]{4,22}|\d{10,14})\b/i;
+const PHONE_RE = /(?:\+84|\b0)[35789][\d\s.-]{7,11}\d/;
+const NOISE_RE =
+  /^(đã chọn|tất cả|lọc|tìm kiếm|quay lại|trang chủ|đơn hàng|chờ giao|đang giao|đã giao|thành công|giao thất bại|gọi|nhắn tin|bản đồ|xem thêm|chi tiết|\d{1,2}:\d{2}|\d+%)$/i;
+
+/**
+ * Parse text captured from another delivery app's screen (Accessibility reader) or shared text.
+ * Cards are separated by newline; fields inside one card are joined with " ¦ " by the native reader.
+ * Heuristic: we cannot know each app's layout, so fields are classified by pattern.
+ */
+export function parseScreenCapturedText(
+  rawText: string,
+  zones: DeliveryZone[],
+  fallbackZoneId: string,
+): ParsedImportedOrder[] {
+  const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const blocks: string[][] = [];
+  const hasCardSep = lines.some((l) => l.includes(' ¦ '));
+  if (hasCardSep) {
+    for (const l of lines) blocks.push(l.split(' ¦ ').map((x) => x.trim()).filter(Boolean));
+  } else {
+    // Flat lines: start a new block whenever a tracking code appears.
+    let cur: string[] = [];
+    for (const l of lines) {
+      if (CODE_RE.test(l) && cur.some((x) => CODE_RE.test(x))) {
+        blocks.push(cur);
+        cur = [];
+      }
+      cur.push(l);
+    }
+    if (cur.length) blocks.push(cur);
+  }
+
+  const results: ParsedImportedOrder[] = [];
+  const seen = new Set<string>();
+  for (const block of blocks) {
+    let code = '';
+    let phone = '';
+    let cod = 0;
+    const addrParts: string[] = [];
+    const nameParts: string[] = [];
+    for (const raw of block) {
+      let t = raw.replace(LABEL_PREFIX, '').trim();
+      if (!t || NOISE_RE.test(t)) continue;
+      const cm = t.match(CODE_RE);
+      if (!code && cm) {
+        code = normalizeTrackingCode(cm[1]);
+        t = t.replace(cm[0], ' ').trim();
+      }
+      const pm = t.match(PHONE_RE);
+      if (!phone && pm) {
+        const d = pm[0].replace(/\D/g, '').replace(/^84/, '0');
+        if (d.length >= 9 && d.length <= 11) {
+          phone = d;
+          t = t.replace(pm[0], ' ').trim();
+        }
+      }
+      if (!cod && /^(?:₫\s*)?\d{1,3}(?:[.,]\d{3})+\s*(?:₫|đ|vnd)?$|^\d+\s*(?:k|đ|₫|vnd)$/i.test(t)) {
+        cod = parseCodAmountText(t);
+        continue;
+      }
+      t = t.replace(/^[\s,;:-]+|[\s,;:-]+$/g, '');
+      if (t.length < 2 || /^\d+$/.test(t)) continue;
+      if (ADDRESS_HINT.test(t) || t.length > 28) addrParts.push(t);
+      else nameParts.push(t);
+    }
+    const address = addrParts.join(', ').slice(0, 180);
+    const name = (nameParts[0] || '').slice(0, 100);
+    if (!code && !phone) {
+      if (!address) continue; // not an order card
+    }
+    const key = code || `${phone}|${address}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const matched = matchZoneForAddress(`${address} ${name}`, zones);
+    results.push({
+      trackingCode: code,
+      courierName: code ? detectCourierName(code) : 'Khác',
+      customerName: name,
+      customerPhone: phone.slice(0, 20),
+      address,
+      codAmount: cod,
+      suggestedZoneId: matched?.id || fallbackZoneId,
+      source: 'screen_scan',
+    });
+  }
+  if (results.length === 0) return parsePastedOrdersText(rawText, zones, fallbackZoneId);
+  return results;
+}

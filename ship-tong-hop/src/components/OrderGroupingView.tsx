@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -34,6 +34,8 @@ interface OrderGroupingViewProps {
   onClearTodayOrders: () => void;
   onPushToDebt: (order: GroupedOrder) => void;
   onNotify: (message: string) => void;
+  incomingText?: string;
+  onIncomingConsumed?: () => void;
 }
 
 export function OrderGroupingView({
@@ -47,10 +49,21 @@ export function OrderGroupingView({
   onClearTodayOrders,
   onPushToDebt,
   onNotify,
+  incomingText,
+  onIncomingConsumed,
 }: OrderGroupingViewProps) {
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [zoneEditorOpen, setZoneEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [seedText, setSeedText] = useState('');
+  useEffect(() => {
+    if (incomingText) {
+      setSeedText(incomingText);
+      setImportOpen(true);
+      onIncomingConsumed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingText]);
   const [confirmClearToday, setConfirmClearToday] = useState(false);
 
   const {
@@ -323,6 +336,8 @@ export function OrderGroupingView({
           }
           onClose={() => setImportOpen(false)}
           onImportOrders={onAddOrders}
+          initialText={seedText}
+          onInitialConsumed={() => setSeedText('')}
         />
       </div>
     );
@@ -489,6 +504,8 @@ export function OrderGroupingView({
         defaultZoneId={activeZoneId || zones[0]?.id || ''}
         onClose={() => setImportOpen(false)}
         onImportOrders={onAddOrders}
+          initialText={seedText}
+          onInitialConsumed={() => setSeedText('')}
       />
     </div>
   );

@@ -48,6 +48,9 @@ jobs:
           find "$RES" -name 'ic_launcher*' -type f -delete
           rm -f "$RES/drawable/ic_launcher_background.xml" "$RES/drawable-v24/ic_launcher_foreground.xml"
           cp -r android-res/. "$RES/"
+          JAVA=android/app/src/main/java/com/shiptonghop/app
+          mkdir -p "$JAVA"
+          cp android-src/*.java "$JAVA/"
           python3 - <<'PY'
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p,encoding='utf-8').read()
@@ -59,6 +62,15 @@ jobs:
               <uses-feature android:name="android.hardware.camera" android:required="false" />
           </manifest>'''
           s=s.replace('</manifest>',perms)
+          svc='''<service android:name=".ScreenReaderService" android:label="@string/reader_label" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                  <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+                  <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_service_config" />
+              </service>
+              </application>'''
+          s=s.replace('</application>',svc,1)
+          share='''<intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+              </activity>'''
+          s=s.replace('</activity>',share,1)
           open(p,'w',encoding='utf-8').write(s)
           PY
           mkdir -p ~/.android

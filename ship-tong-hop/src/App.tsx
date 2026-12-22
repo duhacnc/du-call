@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ShipBridge, isNativeApp } from './lib/shipBridge';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   BookOpen,
@@ -170,6 +171,41 @@ function ShipperApp() {
   const [returnInitialCode, setReturnInitialCode] = useState('');
   const [activeReturnCategory, setActiveReturnCategory] = useState<ReturnVideoCategory>('recovery');
   const [globalScannerOpen, setGlobalScannerOpen] = useState(false);
+
+  const [incomingText, setIncomingText] = useState('');
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const take = () => {
+      ShipBridge.getPending()
+        .then((r) => {
+          if (r.text) {
+            setActiveTab('gomdon');
+            setIncomingText(r.text);
+          }
+        })
+        .catch(() => {});
+    };
+    take();
+    let handle: { remove: () => void } | null = null;
+    ShipBridge.addListener('pendingText', (d) => {
+      if (d.text) {
+        setActiveTab('gomdon');
+        setIncomingText(d.text);
+      }
+    })
+      .then((h) => {
+        handle = h;
+      })
+      .catch(() => {});
+    const onVis = () => {
+      if (document.visibilityState === 'visible') take();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      handle?.remove();
+    };
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -1013,6 +1049,8 @@ function ShipperApp() {
               onClearTodayOrders={handleClearTodayGroupedOrders}
               onPushToDebt={handlePushGroupedOrderToDebt}
               onNotify={showToast}
+              incomingText={incomingText}
+              onIncomingConsumed={() => setIncomingText('')}
             />
           )}
 

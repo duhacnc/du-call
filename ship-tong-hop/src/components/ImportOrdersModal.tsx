@@ -1,4 +1,5 @@
 import { apiUrl } from '../lib/apiUrl';
+import { ShipBridge, isNativeApp } from '../lib/shipBridge';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   ClipboardPaste,
@@ -6,6 +7,7 @@ import {
   Info,
   Loader2,
   MonitorUp,
+  ScanText,
   Plus,
   Sparkles,
   Trash2,
@@ -19,6 +21,7 @@ import {
   formatCompactVnd,
   matchZoneForAddress,
   parsePastedOrdersText,
+  parseScreenCapturedText,
   type ParsedImportedOrder,
 } from '../utils/orderGrouping';
 
@@ -28,9 +31,11 @@ interface ImportOrdersModalProps {
   defaultZoneId: string;
   onClose: () => void;
   onImportOrders: (orders: GroupedOrder[]) => void;
+  initialText?: string;
+  onInitialConsumed?: () => void;
 }
 
-type ImportMode = 'screenshot' | 'screen' | 'paste';
+type ImportMode = 'screenshot' | 'screen' | 'paste' | 'reader';
 
 interface ApiExtractedOrder {
   trackingCode?: string;
@@ -48,6 +53,8 @@ export function ImportOrdersModal({
   defaultZoneId,
   onClose,
   onImportOrders,
+  initialText,
+  onInitialConsumed,
 }: ImportOrdersModalProps) {
   const [mode, setMode] = useState<ImportMode>('screenshot');
   const [rawText, setRawText] = useState('');
@@ -61,6 +68,9 @@ export function ImportOrdersModal({
   const screenStreamRef = useRef<MediaStream | null>(null);
   const [screenActive, setScreenActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [readerOn, setReaderOn] = useState<boolean | null>(null);
+  const native = isNativeApp();
 
   const fallbackZoneId = defaultZoneId || zones[0]?.id || 'unassigned';
   const canShareScreen =
@@ -91,6 +101,28 @@ export function ImportOrdersModal({
     setErrorMessage('');
     setPreviewOrders([]);
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !native) return;
+    ShipBridge.isReaderEnabled()
+      .then((r) => setReaderOn(r.enabled))
+      .catch(() => setReaderOn(false));
+  }, [open, native, mode]);
+
+  useEffect(() => {
+    if (!open || !initialText) return;
+    const parsed = parseScreenCapturedText(initialText, zones, fallbackZoneId);
+    setMode('reader');
+    setPreviewOrders(parsed);
+    if (parsed.length === 0) {
+      setErrorMessage('Chưa nhận ra đơn nào trong nội dung vừa nhận. Bạn thử dán thủ công ở mục Dán / Tay.');
+      setRawText(initialText);
+    } else {
+      setStatusMessage(`Đọc được ${parsed.length} đơn. Kiểm tra khu vực rồi bấm Thêm vào sổ gom đơn.`);
+    }
+    onInitialConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialText]);
 
   if (!open) return null;
 
@@ -336,10 +368,11 @@ export function ImportOrdersModal({
         </div>
 
         {/* Mode switcher */}
-        <div role="tablist" aria-label="Chọn cách lấy đơn" className="grid grid-cols-3 gap-1 rounded-xl bg-surface-muted p-1">
+        <div role="tablist" aria-label="Chọn cách lấy đơn" className="grid grid-cols-4 gap-1 rounded-xl bg-surface-muted p-1">
           {([
             { id: 'screenshot', label: 'Ảnh màn hình', icon: ImageUp },
             { id: 'screen', label: 'Chia sẻ MH', icon: MonitorUp },
+            { id: 'reader', label: 'Đọc app', icon: ScanText },
             { id: 'paste', label: 'Dán / Tay', icon: ClipboardPaste },
           ] as { id: ImportMode; label: string; icon: typeof ImageUp }[]).map((tab) => {
             const Icon = tab.icon;
@@ -355,7 +388,7 @@ export function ImportOrdersModal({
                   setMode(tab.id);
                   setErrorMessage('');
                 }}
-                className={`h-10 rounded-lg px-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                className={`h-10 rounded-lg px-1 text-[11px] font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
                   active ? 'bg-surface text-brand shadow-xs' : 'text-ink-secondary hover:text-ink'
                 }`}
               >
@@ -448,6 +481,47 @@ export function ImportOrdersModal({
         )}
 
         {/* Paste / manual */}
+        {mode === 'reader' && (
+          <div className="space-y-2.5 text-xs text-ink-secondary leading-relaxed">
+            {!native ? (
+              <p className="rounded-xl bg-canvas border border-line p-3">
+                Tính năng đọc app giao hàng khác chỉ có trong bản cài APK trên Android.
+              </p>
+            ) : (
+              <>
+                <p className="rounded-xl bg-canvas border border-line p-3">
+                  <strong>Cách 1 – Chia sẻ:</strong> trong app J&amp;T / SPX / GHN / Viettel Post, chọn văn bản hoặc nút Chia sẻ rồi chọn <strong>Ship Tổng Hợp</strong>.
+                  <br />
+                  <strong>Cách 2 – Đọc màn hình:</strong> bật dịch vụ bên dưới, bấm Bắt đầu đọc, mở danh sách đơn của app kia và cuộn từ từ; xong bấm nút <strong>Xong</strong> nổi trên màn hình.
+                </p>
+                <p className={readerOn ? 'text-ok font-semibold' : 'text-danger font-semibold'}>
+                  {readerOn ? 'Dịch vụ đọc màn hình: ĐÃ BẬT' : 'Dịch vụ đọc màn hình: CHƯA BẬT'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void ShipBridge.openAccessibilitySettings()}
+                    className="h-10 flex-1 min-w-[130px] rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink cursor-pointer"
+                  >
+                    Mở cài đặt trợ năng
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!readerOn}
+                    onClick={() => void ShipBridge.startReading()}
+                    className="h-10 flex-1 min-w-[130px] rounded-xl bg-brand px-3 text-xs font-semibold text-white disabled:opacity-45 cursor-pointer"
+                  >
+                    Bắt đầu đọc
+                  </button>
+                </div>
+                <p className="text-[11px] text-ink-muted">
+                  Trợ năng: Cài đặt → Trợ năng → Ứng dụng đã tải → Ship Tổng Hợp → Bật. Nếu máy báo &quot;cài đặt bị hạn chế&quot;, vào Thông tin ứng dụng → ⋮ → Cho phép cài đặt bị hạn chế. App chỉ đọc chữ trên màn hình khi bạn bấm Bắt đầu đọc, dữ liệu lưu trên máy.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
         {mode === 'paste' && (
           <div className="space-y-2.5">
             <label htmlFor="paste-orders-area" className="block text-xs font-semibold text-ink-secondary">

@@ -1,0 +1,174 @@
+package com.shiptonghop.app;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.graphics.PixelFormat;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+
+public class ScreenReaderService extends AccessibilityService {
+    static ScreenReaderService instance;
+    private boolean armed = false;
+    private final LinkedHashSet<String> lines = new LinkedHashSet<>();
+    private View overlay;
+    private TextView counter;
+    private long lastScan = 0;
+
+    @Override
+    protected void onServiceConnected() {
+        instance = this;
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        instance = null;
+        removeOverlay();
+        return super.onUnbind(intent);
+    }
+
+    @Override
+    public void onInterrupt() {}
+
+    void arm() {
+        lines.clear();
+        armed = true;
+        showOverlay();
+        Toast.makeText(this, "Mở danh sách đơn và cuộn từ từ, xong bấm nút Xong", Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (!armed) return;
+        CharSequence pkg = event.getPackageName();
+        if (pkg == null) return;
+        String p = pkg.toString();
+        if (p.equals(getPackageName()) || p.equals("com.android.systemui")
+                || p.toLowerCase().contains("launcher") || p.toLowerCase().contains("home")) return;
+        long now = System.currentTimeMillis();
+        if (now - lastScan < 250) return;
+        lastScan = now;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        try {
+            if (!root.getPackageName().toString().equals(p)) return;
+            scan(root, 0);
+        } catch (Throwable ignored) {
+        }
+        if (counter != null) counter.setText("Xong (" + lines.size() + ")");
+    }
+
+    private void scan(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 40 || lines.size() > 3000) return;
+        int n = node.getChildCount();
+        if (n >= 1 && depth > 0 && n <= 40) {
+            List<String> texts = new ArrayList<>();
+            collect(node, texts, 0);
+            // a "card": a small subtree containing several texts
+            if (texts.size() >= 3 && texts.size() <= 25 && !node.isScrollable() && looksLikeCard(texts)) {
+                lines.add(String.join(" ¦ ", texts));
+                return;
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            AccessibilityNodeInfo c = node.getChild(i);
+            if (c != null) {
+                scan(c, depth + 1);
+            }
+        }
+        if (n == 0 && node.getText() != null) {
+            String t = node.getText().toString().trim();
+            if (t.length() >= 2) lines.add(t);
+        }
+    }
+
+    private boolean looksLikeCard(List<String> texts) {
+        for (String t : texts) {
+            String d = t.replaceAll("[^0-9]", "");
+            if (d.length() >= 9) return true;
+            if (t.matches("(?i).*(SPXVN|JT|GHN|VTP|NJV)[A-Z0-9]{4,}.*")) return true;
+        }
+        return false;
+    }
+
+    private void collect(AccessibilityNodeInfo node, List<String> out, int depth) {
+        if (node == null || depth > 12 || out.size() > 30) return;
+        CharSequence t = node.getText();
+        if (t != null) {
+            String s = t.toString().trim();
+            if (s.length() >= 1) out.add(s);
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            collect(node.getChild(i), out, depth + 1);
+        }
+    }
+
+    private void showOverlay() {
+        removeOverlay();
+        WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#E8381C"));
+        bg.setCornerRadius(80);
+        box.setBackground(bg);
+        box.setPadding(36, 18, 36, 18);
+        counter = new TextView(this);
+        counter.setText("Xong (0)");
+        counter.setTextColor(Color.WHITE);
+        counter.setTextSize(16);
+        counter.setOnClickListener(v -> finish(true));
+        TextView cancel = new TextView(this);
+        cancel.setText("   ✕");
+        cancel.setTextColor(Color.WHITE);
+        cancel.setTextSize(16);
+        cancel.setOnClickListener(v -> finish(false));
+        box.addView(counter);
+        box.addView(cancel);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lp.y = 180;
+        overlay = box;
+        wm.addView(box, lp);
+    }
+
+    private void removeOverlay() {
+        if (overlay != null) {
+            try {
+                ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(overlay);
+            } catch (Throwable ignored) {
+            }
+            overlay = null;
+        }
+    }
+
+    private void finish(boolean send) {
+        armed = false;
+        removeOverlay();
+        if (send && !lines.isEmpty()) {
+            ShipBridgePlugin.pushPending(String.join("\n", lines), "screen");
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(i);
+        } else if (send) {
+            Toast.makeText(this, "Chưa đọc được chữ nào trên màn hình", Toast.LENGTH_LONG).show();
+        }
+        lines.clear();
+    }
+}

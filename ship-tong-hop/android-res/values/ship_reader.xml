@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_label">Ship Tổng Hợp - Đọc đơn</string>
+    <string name="reader_description">Chỉ đọc chữ trên màn hình app giao hàng khi bạn bấm Bắt đầu đọc trong Ship Tổng Hợp, để lấy danh sách đơn chia khu. Không gửi dữ liệu ra ngoài.</string>
+</resources>
