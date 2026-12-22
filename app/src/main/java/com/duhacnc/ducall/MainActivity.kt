@@ -665,6 +665,10 @@ fun OppoDialerScreen(
                             menuLog = null
                             initiateCall(log.number, null)
                         }
+                        MenuRow(Icons.Default.ContentCopy, "Sao chép số") {
+                            menuLog = null
+                            copyNumber(context, log.number)
+                        }
                         MenuRow(Icons.Default.Sms, "Nhắn tin") {
                             menuLog = null
                             openSmsApp(context, log.number)
@@ -930,17 +934,22 @@ fun CallLogRowItem(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun ContactRowItem(
     contact: ContactItem,
     onCallClick: () -> Unit
 ) {
+    val copyContext = androidx.compose.ui.platform.LocalContext.current
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clickable { onCallClick() }
+            .combinedClickable(
+                onClick = { onCallClick() },
+                onLongClick = { copyNumber(copyContext, contact.number) }
+            )
     ) {
         Row(
             modifier = Modifier
@@ -1501,4 +1510,12 @@ private fun UnknownActionButton(
         Spacer(modifier = Modifier.height(4.dp))
         Text(label, fontSize = 12.sp, color = OppoTextPrimary, fontWeight = FontWeight.Medium)
     }
+}
+
+
+/** Sao chép số điện thoại vào bộ nhớ tạm. */
+fun copyNumber(context: android.content.Context, number: String) {
+    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+    cm.setPrimaryClip(android.content.ClipData.newPlainText("Số điện thoại", number))
+    Toast.makeText(context, "Đã sao chép $number", Toast.LENGTH_SHORT).show()
 }
