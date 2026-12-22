@@ -29,6 +29,9 @@ object CallManager {
     private val _uiState = MutableStateFlow(ActiveCallUiState())
     val uiState = _uiState.asStateFlow()
 
+    /** Màn hình cuộc gọi đang hiện trên cùng hay không (để biết có cần bong bóng nổi). */
+    val inCallVisible = MutableStateFlow(false)
+
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             updateFromCall(call)

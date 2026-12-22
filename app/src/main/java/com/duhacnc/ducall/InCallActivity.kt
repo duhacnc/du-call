@@ -40,6 +40,16 @@ import kotlinx.coroutines.delay
 class InCallActivity : ComponentActivity() {
 
     @Suppress("DEPRECATION")
+    override fun onStart() {
+        super.onStart()
+        CallManager.inCallVisible.value = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        CallManager.inCallVisible.value = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

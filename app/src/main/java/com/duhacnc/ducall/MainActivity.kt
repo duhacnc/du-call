@@ -128,12 +128,15 @@ fun OppoDialerScreen(
     var editLog by remember { mutableStateOf<CallLogItem?>(null) }
     var historyForDetail by remember { mutableStateOf<List<CallLogItem>>(emptyList()) }
 
+    var overlayOk by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
+
     fun updateSettings(next: DialerPrefs) {
         SettingsManager.save(context, next)
         settingsState.value = next
     }
 
     fun refreshAll() {
+        overlayOk = android.provider.Settings.canDrawOverlays(context)
         isDefault = TelecomHelper.isDefaultDialer(context)
         val loadedSims = TelecomHelper.getSimList(context)
         val loadedContacts = TelecomHelper.loadContacts(context)
@@ -368,6 +371,41 @@ fun OppoDialerScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 90.dp)
                     ) {
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    val textColor = if (settings.isDarkTheme) Color.White else OppoTextPrimary
+                                    Text("Bong bóng nổi khi gọi", fontWeight = FontWeight.Bold, color = textColor)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        if (overlayOk) "Đã cấp quyền. Khi bạn thoát sang app khác lúc đang gọi, bong bóng sẽ nổi lên: chạm để kết thúc, quay lại màn hình gọi, tắt tiếng hoặc ghi âm."
+                                        else "Cần cấp quyền hiển thị trên ứng dụng khác để hiện bong bóng nổi khi đang gọi.",
+                                        fontSize = 13.sp,
+                                        color = OppoTextSecondary
+                                    )
+                                    if (!overlayOk) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Button(
+                                            onClick = {
+                                                context.startActivity(
+                                                    Intent(
+                                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                        Uri.parse("package:${context.packageName}")
+                                                    )
+                                                )
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = OppoGreen)
+                                        ) { Text("Cấp quyền") }
+                                    }
+                                }
+                            }
+                        }
                         item {
                             Card(
                                 colors = CardDefaults.cardColors(

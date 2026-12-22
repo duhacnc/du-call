@@ -9,6 +9,14 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
 import androidx.core.app.NotificationCompat
+import android.provider.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 class CallService : InCallService() {
 
@@ -17,14 +25,40 @@ class CallService : InCallService() {
         private const val NOTIF_ID = 1001
     }
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var bubble: CallBubble? = null
+
     override fun onCreate() {
         super.onCreate()
         CallManager.inCallService = this
         createNotificationChannel()
+
+        val bubble = CallBubble(this)
+        this.bubble = bubble
+        scope.launch {
+            combine(CallManager.uiState, CallManager.inCallVisible) { s, v -> s to v }.collect { (s, v) ->
+                val show = s.hasCall && !v && s.state != Call.STATE_RINGING &&
+                    s.state != Call.STATE_DISCONNECTED && Settings.canDrawOverlays(this@CallService)
+                if (show) {
+                    bubble.show()
+                    bubble.update(s)
+                } else {
+                    bubble.hide()
+                }
+            }
+        }
+        scope.launch {
+            while (true) {
+                delay(1000L)
+                bubble.tick()
+            }
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        scope.cancel()
+        bubble?.hide()
         if (CallManager.inCallService == this) {
             CallManager.inCallService = null
         }
