@@ -35,6 +35,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -111,6 +114,7 @@ fun OppoDialerScreen(
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Gần đây, 1 = Danh bạ, 2 = Cài đặt
     var showDialpad by remember { mutableStateOf(settings.autoOpenDialpad) }
     var dialedNumber by remember { mutableStateOf("") }
+    var dialCursor by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
 
     var isDefault by remember { mutableStateOf(TelecomHelper.isDefaultDialer(context)) }
@@ -205,6 +209,7 @@ fun OppoDialerScreen(
     LaunchedEffect(initialNumber) {
         if (initialNumber.isNotEmpty()) {
             dialedNumber = initialNumber
+            dialCursor = initialNumber.length
             selectedTab = 0
             showDialpad = true
             onInitialNumberConsumed()
@@ -686,15 +691,27 @@ fun OppoDialerScreen(
                 OppoDialpad(
                     number = dialedNumber,
                     simList = simList,
-                    onDigitClick = { dialedNumber += it },
+                    cursor = dialCursor.coerceIn(0, dialedNumber.length),
+                    onCursorChange = { dialCursor = it.coerceIn(0, dialedNumber.length) },
+                    onDigitClick = {
+                        val c = dialCursor.coerceIn(0, dialedNumber.length)
+                        dialedNumber = dialedNumber.substring(0, c) + it + dialedNumber.substring(c)
+                        dialCursor = c + it.length
+                    },
                     onBackspace = {
-                        if (dialedNumber.isNotEmpty()) {
-                            dialedNumber = dialedNumber.dropLast(1)
+                        val c = dialCursor.coerceIn(0, dialedNumber.length)
+                        if (c > 0) {
+                            dialedNumber = dialedNumber.removeRange(c - 1, c)
+                            dialCursor = c - 1
                         }
                     },
-                    onClear = { dialedNumber = "" },
+                    onClear = { dialedNumber = ""; dialCursor = 0 },
                     onSaveContact = { saveDialogNumber = dialedNumber },
-                    onPaste = { dialedNumber = it },
+                    onPaste = {
+                        val c = dialCursor.coerceIn(0, dialedNumber.length)
+                        dialedNumber = dialedNumber.substring(0, c) + it + dialedNumber.substring(c)
+                        dialCursor = c + it.length
+                    },
                     onCallWithSim = { sim -> initiateCall(dialedNumber, sim) },
                     onHide = { showDialpad = false }
                 )
@@ -1108,6 +1125,8 @@ fun ContactRowItem(
 @Composable
 fun OppoDialpad(
     number: String,
+    cursor: Int,
+    onCursorChange: (Int) -> Unit,
     simList: List<SimInfo>,
     onDigitClick: (String) -> Unit,
     onBackspace: () -> Unit,
@@ -1159,13 +1178,12 @@ fun OppoDialpad(
                     IconButton(onClick = onSaveContact) {
                         Icon(Icons.Default.PersonAdd, contentDescription = "Lưu số", tint = OppoGreen)
                     }
-                    Text(
-                        text = number,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = OppoTextPrimary,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2
+                    DialNumberField(
+                        number = number,
+                        cursor = cursor,
+                        onCursorChange = onCursorChange,
+                        onCopy = { copyNumber(padCtx, number) },
+                        modifier = Modifier.weight(1f)
                     )
                     // Đã sửa lỗi biên dịch: dùng combinedClickable thay vì IconButton(onLongClick = null)
                     Box(
@@ -1663,4 +1681,60 @@ fun copyNumber(context: android.content.Context, number: String) {
     val cm = context.getSystemService(android.content.ClipboardManager::class.java)
     cm.setPrimaryClip(android.content.ClipData.newPlainText("Số điện thoại", number))
     Toast.makeText(context, "Đã sao chép $number", Toast.LENGTH_SHORT).show()
+}
+
+
+@Composable
+fun DialNumberField(
+    number: String,
+    cursor: Int,
+    onCursorChange: (Int) -> Unit,
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    var blinkOn by remember { mutableStateOf(true) }
+    LaunchedEffect(cursor, number) {
+        blinkOn = true
+        while (true) {
+            kotlinx.coroutines.delay(500)
+            blinkOn = !blinkOn
+        }
+    }
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .pointerInput(number) {
+                detectTapGestures(
+                    onTap = { off ->
+                        val l = layout
+                        val pos = if (l == null) number.length else l.getOffsetForPosition(off)
+                        onCursorChange(pos.coerceIn(0, number.length))
+                    },
+                    onLongPress = { onCopy() }
+                )
+            }
+            .drawBehind {
+                val l = layout ?: return@drawBehind
+                if (blinkOn && l.layoutInput.text.length >= cursor) {
+                    val r = l.getCursorRect(cursor.coerceIn(0, l.layoutInput.text.length))
+                    drawLine(
+                        color = OppoGreen,
+                        start = androidx.compose.ui.geometry.Offset(r.left, r.top),
+                        end = androidx.compose.ui.geometry.Offset(r.left, r.bottom),
+                        strokeWidth = 2.5.dp.toPx()
+                    )
+                }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = number,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            color = OppoTextPrimary,
+            maxLines = 2,
+            onTextLayout = { layout = it }
+        )
+    }
 }
