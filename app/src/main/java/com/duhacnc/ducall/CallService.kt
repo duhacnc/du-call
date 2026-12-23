@@ -21,12 +21,13 @@ import kotlinx.coroutines.launch
 class CallService : InCallService() {
 
     companion object {
-        private const val CHANNEL_ID = "incoming_call_channel"
+        private const val CHANNEL_ID = "incoming_call_v2"
         private const val NOTIF_ID = 1001
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var bubble: CallBubble? = null
+    private var incomingOverlay: IncomingCallOverlay? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -35,8 +36,16 @@ class CallService : InCallService() {
 
         val bubble = CallBubble(this)
         this.bubble = bubble
+        val overlay = IncomingCallOverlay(this)
+        incomingOverlay = overlay
         scope.launch {
             combine(CallManager.uiState, CallManager.inCallVisible) { s, v -> s to v }.collect { (s, v) ->
+                val ringingNow = s.hasCall && s.state == Call.STATE_RINGING && !v
+                if (ringingNow && Settings.canDrawOverlays(this@CallService)) {
+                    overlay.show(s.contactName ?: s.number.ifBlank { "Số không xác định" }, if (s.contactName != null) s.number else "")
+                } else {
+                    overlay.hide()
+                }
                 val show = s.hasCall && !v && s.state != Call.STATE_RINGING &&
                     s.state != Call.STATE_DISCONNECTED && Settings.canDrawOverlays(this@CallService)
                 if (show) {
@@ -59,6 +68,7 @@ class CallService : InCallService() {
         super.onDestroy()
         scope.cancel()
         bubble?.hide()
+        incomingOverlay?.hide()
         if (CallManager.inCallService == this) {
             CallManager.inCallService = null
         }
@@ -107,17 +117,32 @@ class CallService : InCallService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val answerPi = PendingIntent.getBroadcast(
+            this, 1, Intent("com.duhacnc.ducall.ANSWER").setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val declinePi = PendingIntent.getBroadcast(
+            this, 2, Intent("com.duhacnc.ducall.DECLINE").setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle(if (ringing) "Cuộc gọi đến" else "Đang gọi")
             .setContentText(name)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(name))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(pendingIntent)
-            .setFullScreenIntent(pendingIntent, true)
-            .build()
+        if (ringing) {
+            val person = androidx.core.app.Person.Builder().setName(name).setImportant(true).build()
+            builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, declinePi, answerPi))
+                .setFullScreenIntent(pendingIntent, true)
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(name))
+                .addAction(0, "Kết thúc", declinePi)
+        }
+        val notification = builder.build()
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIF_ID, notification)
@@ -131,6 +156,9 @@ class CallService : InCallService() {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Hiển thị thông báo khi có cuộc gọi đến"
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }

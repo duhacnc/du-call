@@ -382,6 +382,63 @@ fun OppoDialerScreen(
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     val textColor = if (settings.isDarkTheme) Color.White else OppoTextPrimary
+                                    val notifOk = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+                                    Text("Hiện cuộc gọi đến trên mọi app", fontWeight = FontWeight.Bold, color = textColor)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        "Để thấy nút Trả lời / Từ chối khi đang dùng app khác, cần bật cả hai: Thông báo (" +
+                                            (if (notifOk) "đã bật" else "đang TẮT") + ") và Hiển thị trên ứng dụng khác (" +
+                                            (if (overlayOk) "đã bật" else "đang TẮT") + "). Máy Oppo còn cần bật \"Cửa sổ bật lên khi chạy nền\" trong thông tin ứng dụng.",
+                                        fontSize = 13.sp,
+                                        color = OppoTextSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = {
+                                                context.startActivity(
+                                                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                                )
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = OppoGreen)
+                                        ) { Text("Thông báo") }
+                                        Button(
+                                            onClick = {
+                                                context.startActivity(
+                                                    Intent(
+                                                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                        Uri.parse("package:${context.packageName}")
+                                                    )
+                                                )
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = OppoGreen)
+                                        ) { Text("Hiện trên app") }
+                                        Button(
+                                            onClick = {
+                                                context.startActivity(
+                                                    Intent(
+                                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                        Uri.parse("package:${context.packageName}")
+                                                    )
+                                                )
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = OppoGreen)
+                                        ) { Text("Chi tiết") }
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    val textColor = if (settings.isDarkTheme) Color.White else OppoTextPrimary
                                     Text("Bong bóng nổi khi gọi", fontWeight = FontWeight.Bold, color = textColor)
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
