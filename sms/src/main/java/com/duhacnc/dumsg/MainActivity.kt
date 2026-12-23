@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
+        Background.requestOnce(this)
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(

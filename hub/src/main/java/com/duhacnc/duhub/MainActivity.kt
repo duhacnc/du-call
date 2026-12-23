@@ -110,6 +110,7 @@ private fun prefs(context: Context) = context.getSharedPreferences("hub", Contex
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Background.requestOnce(this)
         setContent { HubScreen() }
     }
 }
@@ -301,6 +302,34 @@ private fun HubScreen() {
                         }
                     }
                 }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Chạy nền, không lỡ thông báo", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text(
+                            "Máy Oppo hay tự tắt app chạy nền. Hãy đặt Du Call, Du Message, Du Hub và Ship Tổng Hợp ở chế độ \"Không hạn chế\" pin và cho phép tự khởi động.",
+                            fontSize = 13.sp, color = InkSoft
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { Background.openList(context) },
+                                shape = RoundedCornerShape(20.dp)
+                            ) { Text("Chế độ pin", color = Green) }
+                            OutlinedButton(
+                                onClick = { Background.openAutoStart(context) },
+                                shape = RoundedCornerShape(20.dp)
+                            ) { Text("Tự khởi động", color = Green) }
+                        }
+                    }
+                }
+
             }
 
             item {
