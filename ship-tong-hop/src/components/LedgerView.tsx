@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Wallet,
   X,
@@ -43,6 +44,7 @@ import type { ZaloReminderTarget } from './ZaloReminderModal';
 interface LedgerViewProps {
   debts: DebtRecord[];
   onAddNew: () => void;
+  onOpenAssistant: () => void;
   onAddForCustomer: (c: { customerName: string; customerPhone: string; address: string }) => void;
   onEdit: (debt: DebtRecord) => void;
   onCollect: (target: PaymentTarget) => void;
@@ -144,6 +146,7 @@ function timeLabel(ms: number): string {
 export function LedgerView({
   debts,
   onAddNew,
+  onOpenAssistant,
   onAddForCustomer,
   onEdit,
   onCollect,
@@ -720,7 +723,7 @@ export function LedgerView({
           {selectedCustomer.debts.map((debt) => renderChildOrderCard(debt))}
         </div>
 
-        <div className="sticky bottom-20 lg:bottom-4 z-30 flex gap-3">
+        <div className="sticky bottom-20 lg:bottom-4 z-30 flex items-center gap-2 rounded-2xl bg-surface/95 p-2 shadow-lg ring-1 ring-line backdrop-blur">
           <button
             type="button"
             onClick={() =>
@@ -730,9 +733,9 @@ export function LedgerView({
                 address: selectedCustomer.address,
               })
             }
-            className="h-14 flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-brand text-base font-bold text-white shadow-lg cursor-pointer"
+            className="h-11 flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand text-sm font-bold text-white cursor-pointer"
           >
-            <Plus className="h-5 w-5" />
+            <Plus className="h-4 w-4" />
             Thêm nợ
           </button>
           <button
@@ -746,18 +749,18 @@ export function LedgerView({
                 debts: activeGroupDebts,
               })
             }
-            className="h-14 flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-ok text-base font-bold text-white shadow-lg disabled:opacity-40 cursor-pointer"
+            className="h-11 flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-ok text-sm font-bold text-white disabled:opacity-40 cursor-pointer"
           >
-            <Wallet className="h-5 w-5" />
+            <Wallet className="h-4 w-4" />
             Trả nợ
           </button>
           <button
             type="button"
             onClick={() => setSheet('detailMore')}
             aria-label="Thêm"
-            className="h-14 w-14 shrink-0 inline-flex items-center justify-center rounded-2xl bg-surface-muted text-ink shadow-lg cursor-pointer"
+            className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-xl bg-surface-muted text-ink cursor-pointer"
           >
-            <MoreHorizontal className="h-6 w-6" />
+            <MoreHorizontal className="h-5 w-5" />
           </button>
         </div>
 
@@ -891,14 +894,13 @@ export function LedgerView({
                     </div>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-base font-extrabold text-ink">{group.customerName}</h3>
-                    <p className="mt-0.5 text-sm text-ink-secondary">
-                      {group.totalOrderCount >= 3 ? 'Khách quen' : 'Khách mới'}
-                      {group.customerPhone ? ` · ${group.customerPhone}` : ''}
+                    <h3 className="line-clamp-2 break-words text-base font-extrabold leading-tight text-ink">{group.customerName}</h3>
+                    <p className="mt-0.5 truncate text-xs text-ink-secondary">
+                      {group.customerPhone || (group.totalOrderCount >= 3 ? 'Khách quen' : 'Khách mới')}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className={`font-mono text-lg font-extrabold tabular-nums ${allPaid ? 'text-ok' : 'text-brand'}`}>
+                    <p className={`font-mono text-base font-extrabold tabular-nums whitespace-nowrap ${allPaid ? 'text-ok' : 'text-brand'}`}>
                       {formatVnd(group.totalRemaining)}
                     </p>
                     <p className={`text-[11px] font-bold ${allPaid ? 'text-ok' : group.overdueOrderCount > 0 ? 'text-danger' : 'text-brand'}`}>
@@ -919,30 +921,38 @@ export function LedgerView({
         </div>
       )}
 
-      <div className="sticky bottom-20 lg:bottom-4 z-30 flex gap-3">
+      <div className="sticky bottom-20 lg:bottom-4 z-30 flex items-center gap-2 rounded-2xl bg-surface/95 p-2 shadow-lg ring-1 ring-line backdrop-blur">
         <button
           type="button"
           onClick={() => setSheet('sort')}
-          className="h-14 flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-500 text-base font-bold text-white shadow-lg cursor-pointer"
+          className="h-11 flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-500 text-sm font-bold text-white cursor-pointer"
         >
-          <ArrowUpDown className="h-5 w-5" />
+          <ArrowUpDown className="h-4 w-4" />
           Sắp xếp
         </button>
         <button
           type="button"
           onClick={() => setSheet('filter')}
-          className="h-14 flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-brand text-base font-bold text-white shadow-lg cursor-pointer"
+          className="h-11 flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand text-sm font-bold text-white cursor-pointer"
         >
-          <SlidersHorizontal className="h-5 w-5" />
+          <SlidersHorizontal className="h-4 w-4" />
           {FILTER_TABS.find((t) => t.id === filter)?.label || 'Bộ lọc'}
+        </button>
+        <button
+          type="button"
+          onClick={onOpenAssistant}
+          className="h-11 flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-ok text-sm font-bold text-white cursor-pointer"
+        >
+          <Sparkles className="h-4 w-4" />
+          Trợ lý
         </button>
         <button
           type="button"
           onClick={() => setSheet('more')}
           aria-label="Thêm"
-          className="h-14 w-14 shrink-0 inline-flex items-center justify-center rounded-2xl bg-surface-muted text-ink shadow-lg cursor-pointer"
+          className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-xl bg-surface-muted text-ink cursor-pointer"
         >
-          <MoreHorizontal className="h-6 w-6" />
+          <MoreHorizontal className="h-5 w-5" />
         </button>
       </div>
 

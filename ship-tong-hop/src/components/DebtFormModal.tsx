@@ -1,3 +1,4 @@
+import { loadContacts, searchContacts, digitsOf, fold, type PhoneContact } from '../lib/contacts';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Camera, ImageOff, ScanLine, X } from 'lucide-react';
 import { FIELD_LIMITS, type DebtRecord, type DebtType } from '../types';
@@ -63,6 +64,38 @@ export function DebtFormModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [contacts, setContacts] = useState<PhoneContact[]>([]);
+  const [suggestFor, setSuggestFor] = useState<'name' | 'phone' | null>(null);
+
+  const ensureContacts = () => {
+    if (contacts.length === 0) void loadContacts().then((l) => setContacts(l));
+  };
+  const suggestions = suggestFor
+    ? searchContacts(contacts, suggestFor === 'name' ? customerName : customerPhone)
+    : [];
+  const pickContact = (c: PhoneContact) => {
+    setCustomerName(c.name);
+    setCustomerPhone(c.phone);
+    setSuggestFor(null);
+  };
+  const renderSuggestions = () =>
+    suggestions.length > 0 ? (
+      <ul className="mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+        {suggestions.map((c) => (
+          <li key={`${c.name}-${c.phone}`}>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pickContact(c)}
+              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-canvas cursor-pointer"
+            >
+              <span className="truncate font-semibold text-ink">{c.name}</span>
+              <span className="shrink-0 font-mono text-xs text-ink-secondary">{c.phone}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    ) : null;
 
   useEffect(() => {
     if (!open) return;
@@ -270,8 +303,17 @@ export function DebtFormModal({
                 type="text"
                 maxLength={FIELD_LIMITS.customerName}
                 value={customerName}
+                onFocus={() => {
+                  ensureContacts();
+                  setSuggestFor('name');
+                }}
+                onBlur={() => window.setTimeout(() => setSuggestFor(null), 150)}
                 onChange={(e) => {
                   setCustomerName(e.target.value);
+                  setSuggestFor('name');
+                  const f = fold(e.target.value);
+                  const hits = f ? contacts.filter((c) => fold(c.name) === f) : [];
+                  if (hits.length === 1 && !customerPhone.trim()) setCustomerPhone(hits[0].phone);
                   if (errors.customerName) {
                     setErrors((prev) => ({ ...prev, customerName: '' }));
                   }
@@ -279,6 +321,7 @@ export function DebtFormModal({
                 placeholder="Chị Lan, Anh Huy..."
                 className="w-full h-11 rounded-xl border border-line bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
               />
+              {suggestFor === 'name' && renderSuggestions()}
               {errors.customerName && (
                 <p className="mt-1 text-xs font-medium text-danger">{errors.customerName}</p>
               )}
@@ -294,8 +337,17 @@ export function DebtFormModal({
                 inputMode="tel"
                 maxLength={FIELD_LIMITS.customerPhone}
                 value={customerPhone}
+                onFocus={() => {
+                  ensureContacts();
+                  setSuggestFor('phone');
+                }}
+                onBlur={() => window.setTimeout(() => setSuggestFor(null), 150)}
                 onChange={(e) => {
                   setCustomerPhone(e.target.value);
+                  setSuggestFor('phone');
+                  const d = digitsOf(e.target.value);
+                  const hits = d.length >= 9 ? contacts.filter((c) => c.phone === d) : [];
+                  if (hits.length === 1 && !customerName.trim()) setCustomerName(hits[0].name);
                   if (errors.customerPhone) {
                     setErrors((prev) => ({ ...prev, customerPhone: '' }));
                   }
@@ -303,6 +355,7 @@ export function DebtFormModal({
                 placeholder="0912 345 678"
                 className="w-full h-11 rounded-xl border border-line bg-canvas px-3.5 font-mono text-sm text-ink tabular-nums placeholder:font-sans placeholder:text-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
               />
+              {suggestFor === 'phone' && renderSuggestions()}
               {errors.customerPhone && (
                 <p className="mt-1 text-xs font-medium text-danger">{errors.customerPhone}</p>
               )}

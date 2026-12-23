@@ -48,6 +48,9 @@ jobs:
           find "$RES" -name 'ic_launcher*' -type f -delete
           rm -f "$RES/drawable/ic_launcher_background.xml" "$RES/drawable-v24/ic_launcher_foreground.xml"
           cp -r android-res/. "$RES/"
+          JAVA=android/app/src/main/java/com/shiptonghop/app
+          mkdir -p "$JAVA"
+          cp android-src/*.java "$JAVA/"
           python3 - <<'PY'
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p,encoding='utf-8').read()
@@ -56,6 +59,7 @@ jobs:
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
               <uses-feature android:name="android.hardware.camera" android:required="false" />
           </manifest>'''
           s=s.replace('</manifest>',perms)

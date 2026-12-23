@@ -6,6 +6,7 @@ import {
   parseDebtCommand,
   type AssistantCommand,
 } from '../utils/debtAssistant';
+import { findContactPhone, loadContacts } from '../lib/contacts';
 import { computeRemaining, formatVnd } from '../utils/ledger';
 
 interface Props {
@@ -80,7 +81,8 @@ export function DebtAssistantModal({ open, debts, onClose, onCreateDebt, onColle
   const confirm = async (m: Msg) => {
     const c = m.command;
     if (!c || c.amount <= 0 || !c.customerName.trim()) return;
-    const phone = debts.find((d) => d.customerName === c.customerName)?.customerPhone || '';
+    let phone = debts.find((d) => d.customerName === c.customerName)?.customerPhone || '';
+    if (!phone) phone = findContactPhone(await loadContacts(), c.customerName);
     if (c.kind === 'debt') {
       await onCreateDebt({ customerName: c.customerName.trim(), customerPhone: phone, amount: c.amount, debtType: c.debtType, note: c.note });
       setMsgs((prev) => prev.map((x) => (x.id === m.id ? { ...x, state: 'saved' } : x)));

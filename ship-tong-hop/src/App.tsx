@@ -5,7 +5,6 @@ import {
   Calculator,
   Cloud,
   Layers,
-  Sparkles,
   Plus,
   ScanLine,
   Settings,
@@ -989,6 +988,7 @@ function ShipperApp() {
           {activeTab === 'ledger' && (
             <LedgerView
               debts={debts}
+              onOpenAssistant={() => setAssistantOpen(true)}
               onAddForCustomer={(c) => {
                 setEditingDebt(null);
                 setDebtPrefill(c);
@@ -1108,17 +1108,6 @@ function ShipperApp() {
         onSubmit={handleSaveDebtForm}
       />
 
-      {activeTab === 'ledger' && !assistantOpen && (
-        <button
-          type="button"
-          onClick={() => setAssistantOpen(true)}
-          aria-label="Trợ lý ghi nợ"
-          className="fixed bottom-24 right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-brand px-5 text-sm font-bold text-white shadow-lg cursor-pointer lg:bottom-8"
-        >
-          <Sparkles className="h-5 w-5" />
-          Trợ lý
-        </button>
-      )}
       <DebtAssistantModal
         open={assistantOpen}
         debts={debts}
