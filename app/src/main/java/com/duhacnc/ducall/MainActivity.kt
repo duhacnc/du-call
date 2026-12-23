@@ -694,6 +694,7 @@ fun OppoDialerScreen(
                     },
                     onClear = { dialedNumber = "" },
                     onSaveContact = { saveDialogNumber = dialedNumber },
+                    onPaste = { dialedNumber = it },
                     onCallWithSim = { sim -> initiateCall(dialedNumber, sim) },
                     onHide = { showDialpad = false }
                 )
@@ -998,6 +999,35 @@ fun ContactRowItem(
     onCallClick: () -> Unit
 ) {
     val copyContext = androidx.compose.ui.platform.LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
+    if (showMenu) {
+        AlertDialog(
+            onDismissRequest = { showMenu = false },
+            title = { Text(contact.name, fontWeight = FontWeight.Bold, maxLines = 2) },
+            text = {
+                Column {
+                    listOf(
+                        "Sao chép số" to { copyNumber(copyContext, contact.number) },
+                        "Sửa tên / số trong danh bạ" to { editContactById(copyContext, contact.id) },
+                        "Nhắn tin SMS" to { openSmsApp(copyContext, contact.number) }
+                    ).forEach { (label, action) ->
+                        Text(
+                            label,
+                            fontSize = 16.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showMenu = false
+                                    action()
+                                }
+                                .padding(vertical = 12.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showMenu = false }) { Text("Đóng") } }
+        )
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
@@ -1006,7 +1036,7 @@ fun ContactRowItem(
             .padding(vertical = 4.dp)
             .combinedClickable(
                 onClick = { onCallClick() },
-                onLongClick = { copyNumber(copyContext, contact.number) }
+                onLongClick = { showMenu = true }
             )
     ) {
         Row(
@@ -1057,7 +1087,18 @@ fun ContactRowItem(
                 Icon(Icons.Default.Chat, contentDescription = "Thử mở Zalo", tint = Color(0xFF0068FF))
                 Text("Zalo", fontSize = 10.sp, color = Color(0xFF0068FF))
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { openSmsApp(ctx, contact.number) }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(Icons.Default.Sms, contentDescription = "Nhắn SMS", tint = OppoGreen)
+                Text("SMS", fontSize = 10.sp, color = OppoGreen)
+            }
+            Spacer(modifier = Modifier.width(6.dp))
             Icon(Icons.Default.Call, contentDescription = "Gọi", tint = OppoGreen)
         }
     }
@@ -1072,9 +1113,11 @@ fun OppoDialpad(
     onBackspace: () -> Unit,
     onClear: () -> Unit,
     onSaveContact: () -> Unit,
+    onPaste: (String) -> Unit,
     onCallWithSim: (SimInfo?) -> Unit,
     onHide: () -> Unit
 ) {
+    val padCtx = androidx.compose.ui.platform.LocalContext.current
     Surface(
         color = Color.White,
         shadowElevation = 16.dp,
@@ -1087,6 +1130,27 @@ fun OppoDialpad(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (number.isNotEmpty()) {
+                    TextButton(onClick = { copyNumber(padCtx, number) }) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, tint = OppoGreen, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Sao chép", color = OppoGreen)
+                    }
+                }
+                TextButton(onClick = {
+                    val n = pasteNumber(padCtx)
+                    if (n.isNotEmpty()) onPaste(n) else Toast.makeText(padCtx, "Chưa có số trong bộ nhớ tạm", Toast.LENGTH_SHORT).show()
+                }) {
+                    Icon(Icons.Default.ContentPaste, contentDescription = null, tint = OppoGreen, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Dán số", color = OppoGreen)
+                }
+            }
             if (number.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1570,6 +1634,29 @@ private fun UnknownActionButton(
     }
 }
 
+
+/** Mở trình sửa danh bạ của máy để đổi tên / số của liên hệ. */
+fun editContactById(context: android.content.Context, contactId: Long) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_EDIT)
+                .setDataAndType(
+                    android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, contactId),
+                    android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE
+                )
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: Exception) {
+        Toast.makeText(context, "Không mở được danh bạ", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** Đọc số từ bộ nhớ tạm, chỉ giữ chữ số và + * # */
+fun pasteNumber(context: android.content.Context): String {
+    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+    val raw = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+    return raw.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }.take(30)
+}
 
 /** Sao chép số điện thoại vào bộ nhớ tạm. */
 fun copyNumber(context: android.content.Context, number: String) {

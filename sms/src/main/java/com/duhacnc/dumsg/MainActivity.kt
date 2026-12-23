@@ -188,6 +188,44 @@ private fun createDefaultSmsIntent(context: Context): Intent? {
     }
 }
 
+/** Sao chép số vào bộ nhớ tạm. */
+private fun copyNumberToClipboard(context: Context, number: String) {
+    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+    cm.setPrimaryClip(android.content.ClipData.newPlainText("Số điện thoại", number))
+    Toast.makeText(context, "Đã sao chép $number", Toast.LENGTH_SHORT).show()
+}
+
+/** Mở trình sửa danh bạ của máy: sửa tên/số nếu đã có liên hệ, chưa có thì lưu số mới. */
+private fun editContact(context: Context, number: String) {
+    if (number.isBlank()) return
+    try {
+        var lookupUri: Uri? = null
+        context.contentResolver.query(
+            Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+            arrayOf(
+                android.provider.ContactsContract.PhoneLookup._ID,
+                android.provider.ContactsContract.PhoneLookup.LOOKUP_KEY
+            ),
+            null, null, null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                lookupUri = android.provider.ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
+            }
+        }
+        val intent = if (lookupUri != null) {
+            Intent(Intent.ACTION_EDIT).setDataAndType(lookupUri, android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+        } else {
+            Intent(Intent.ACTION_INSERT_OR_EDIT).apply {
+                type = android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE
+                putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, number)
+            }
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        Toast.makeText(context, "Không mở được danh bạ", Toast.LENGTH_SHORT).show()
+    }
+}
+
 /** Gọi qua Du Call nếu đã cài (chọn SIM ngay trong Du Call), nếu không thì mở bàn phím gọi của máy. */
 private fun callViaDuCall(context: Context, number: String) {
     if (number.isBlank()) return
@@ -386,6 +424,14 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
                     MenuRow(Icons.Default.Call, "Gọi bằng Du Call") {
                         menuThread = null
                         callViaDuCall(context, t.address)
+                    }
+                    MenuRow(Icons.Default.ContentCopy, "Sao chép số") {
+                        menuThread = null
+                        copyNumberToClipboard(context, t.address)
+                    }
+                    MenuRow(Icons.Default.Edit, if (t.name != null) "Sửa tên / số trong danh bạ" else "Lưu vào danh bạ") {
+                        menuThread = null
+                        editContact(context, t.address)
                     }
                     MenuRow(Icons.Default.Delete, "Xóa cuộc trò chuyện") {
                         menuThread = null
@@ -770,6 +816,29 @@ private fun ConversationScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = "Thêm")
                     }
                     DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Sao chép số") },
+                            onClick = {
+                                showMore = false
+                                copyNumberToClipboard(context, target.address)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (name != null) "Sửa tên / số trong danh bạ" else "Lưu vào danh bạ") },
+                            onClick = {
+                                showMore = false
+                                editContact(context, target.address)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Dán vào ô soạn tin") },
+                            onClick = {
+                                showMore = false
+                                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                                val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                                if (clip.isNotEmpty()) text += clip
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Xóa cuộc trò chuyện") },
                             onClick = {
