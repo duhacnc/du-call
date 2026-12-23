@@ -61,6 +61,7 @@ data class HubApp(
 private val APPS = listOf(
     HubApp("Du Call", "Ứng dụng gọi điện, ghi âm, 2 SIM", "com.duhacnc.ducall", "DuCall.apk", "C"),
     HubApp("Du Message", "Ứng dụng nhắn tin SMS, MMS, 2 SIM", "com.duhacnc.dumsg", "DuMessage.apk", "M"),
+    HubApp("Du Hub", "Cập nhật chính Du Hub", "com.duhacnc.duhub", "DuHub.apk", "H"),
     HubApp("Ship Tổng Hợp", "Sổ nợ, gom đơn, quay hàng hoàn, chốt COD cho shipper", "com.shiptonghop.app", "ShipTongHop.apk", "S")
 )
 
@@ -104,6 +105,16 @@ private fun isInstalled(context: Context, pkg: String): Boolean = try {
 } catch (_: PackageManager.NameNotFoundException) {
     false
 }
+
+/** versionName dạng "ducall-25" / "ship-13" do CI gắn vào; bản cũ ("1.0.0") trả về null. */
+private fun installedTag(context: Context, pkg: String): String? = try {
+    val v = context.packageManager.getPackageInfo(pkg, 0).versionName
+    if (v != null && Regex("^[a-z]+-\\d+$").matches(v)) v else null
+} catch (_: Exception) {
+    null
+}
+
+private fun tagNum(tag: String?): Int = tag?.let { Regex("(\\d+)$").find(it)?.value?.toIntOrNull() } ?: 0
 
 private fun prefs(context: Context) = context.getSharedPreferences("hub", Context.MODE_PRIVATE)
 
@@ -238,9 +249,9 @@ private fun HubScreen() {
             items(APPS, key = { it.pkg }) { app ->
                 @Suppress("UNUSED_VARIABLE") val t = tick
                 val installed = isInstalled(context, app.pkg)
-                val savedTag = prefs(context).getString("tag_${app.pkg}", null)
+                val savedTag = installedTag(context, app.pkg) ?: prefs(context).getString("tag_${app.pkg}", null)
                 val latest = release?.assets?.get(app.asset)?.tag
-                val hasUpdate = installed && latest != null && savedTag != latest
+                val hasUpdate = installed && latest != null && tagNum(latest) > tagNum(savedTag)
                 val progress = busy[app.pkg]
 
                 Card(
@@ -266,8 +277,8 @@ private fun HubScreen() {
                                 progress != null -> progress
                                 !installed -> "Chưa cài"
                                 hasUpdate && savedTag != null -> "Đã cài ($savedTag) · có bản mới $latest"
-                                hasUpdate -> "Đã cài · có thể cập nhật lên $latest"
-                                else -> "Đã cài · mới nhất ${savedTag ?: ""}"
+                                hasUpdate -> "Phiên bản cũ · có bản mới $latest"
+                                else -> "Đã cài · đang là bản mới nhất ${savedTag ?: ""}"
                             },
                             fontSize = 13.sp,
                             color = if (hasUpdate) Orange else InkSoft
@@ -286,12 +297,21 @@ private fun HubScreen() {
                                     shape = RoundedCornerShape(20.dp)
                                 ) { Text("Mở") }
                             }
-                            OutlinedButton(
-                                onClick = { install(app) },
-                                enabled = progress == null && release != null,
-                                shape = RoundedCornerShape(20.dp)
-                            ) { Text(if (installed) "Cập nhật" else "Cài đặt", color = Green) }
-                            if (installed) {
+                            if (hasUpdate || !installed) {
+                                Button(
+                                    onClick = { install(app) },
+                                    enabled = progress == null && release != null,
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (hasUpdate) Orange else Green),
+                                    shape = RoundedCornerShape(20.dp)
+                                ) { Text(if (installed) "Cập nhật" else "Cài đặt") }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { install(app) },
+                                    enabled = progress == null && release != null,
+                                    shape = RoundedCornerShape(20.dp)
+                                ) { Text("Cài lại", color = Green) }
+                            }
+                            if (installed && app.pkg != context.packageName) {
                                 TextButton(onClick = {
                                     context.startActivity(
                                         Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.pkg}"))

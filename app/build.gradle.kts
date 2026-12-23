@@ -11,8 +11,8 @@ android {
         applicationId = "com.duhacnc.ducall"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (project.findProperty("buildNum") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("buildTag") as String?) ?: "1.0.0"
 
         vectorDrawables {
             useSupportLibrary = true
