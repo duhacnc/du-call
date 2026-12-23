@@ -156,6 +156,7 @@ object SmsRepo {
     private class Acc(var address: String, var snippet: String, var date: Long, var lastType: Int) {
         var unread = 0
         var count = 0
+        var firstId = -1L
     }
 
     fun loadThreads(context: Context, contactMap: Map<String, String>): List<ThreadItem> {
@@ -164,9 +165,9 @@ object SmsRepo {
             context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
                 arrayOf(
+                    Telephony.Sms._ID,
                     Telephony.Sms.THREAD_ID,
                     Telephony.Sms.ADDRESS,
-                    Telephony.Sms.BODY,
                     Telephony.Sms.DATE,
                     Telephony.Sms.TYPE,
                     Telephony.Sms.READ
@@ -175,9 +176,9 @@ object SmsRepo {
                 null,
                 "${Telephony.Sms.DATE} DESC"
             )?.use { c ->
+                val idIdx = c.getColumnIndexOrThrow(Telephony.Sms._ID)
                 val tIdx = c.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
                 val aIdx = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
-                val bIdx = c.getColumnIndexOrThrow(Telephony.Sms.BODY)
                 val dIdx = c.getColumnIndexOrThrow(Telephony.Sms.DATE)
                 val yIdx = c.getColumnIndexOrThrow(Telephony.Sms.TYPE)
                 val rIdx = c.getColumnIndexOrThrow(Telephony.Sms.READ)
@@ -191,13 +192,32 @@ object SmsRepo {
                     val acc = map.getOrPut(tid) {
                         Acc(
                             c.getString(aIdx).orEmpty(),
-                            c.getString(bIdx).orEmpty(),
+                            "",
                             c.getLong(dIdx),
                             type
-                        )
+                        ).also { it.firstId = c.getLong(idIdx) }
                     }
                     acc.count++
                     if (type == TYPE_INBOX && c.getInt(rIdx) == 0) acc.unread++
+                }
+            }
+        } catch (_: Exception) {
+        }
+        // Chỉ đọc nội dung (body) của tin mới nhất mỗi cuộc trò chuyện, nhanh hơn nhiều so với đọc cả hộp thư.
+        try {
+            val byId = HashMap<Long, Acc>()
+            for (a in map.values) if (a.firstId > 0) byId[a.firstId] = a
+            for (chunk in byId.keys.chunked(400)) {
+                context.contentResolver.query(
+                    Telephony.Sms.CONTENT_URI,
+                    arrayOf(Telephony.Sms._ID, Telephony.Sms.BODY),
+                    "${Telephony.Sms._ID} IN (${chunk.joinToString(",")})",
+                    null,
+                    null
+                )?.use { bc ->
+                    while (bc.moveToNext()) {
+                        byId[bc.getLong(0)]?.snippet = bc.getString(1).orEmpty()
+                    }
                 }
             }
         } catch (_: Exception) {

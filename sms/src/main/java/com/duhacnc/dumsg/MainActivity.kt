@@ -225,7 +225,8 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
     var hasReadSms by remember { mutableStateOf(hasPermission(context, Manifest.permission.READ_SMS)) }
     var sims by remember { mutableStateOf<List<SimItem>>(emptyList()) }
     var contacts by remember { mutableStateOf<List<ContactItem>>(emptyList()) }
-    var threads by remember { mutableStateOf<List<ThreadItem>>(emptyList()) }
+    var threads by remember { mutableStateOf(ThreadCache.load(context)) }
+    val threadListState = rememberLazyListState()
     var conv by remember { mutableStateOf<ConvTarget?>(null) }
     var showNew by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -309,9 +310,11 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
     }
     LaunchedEffect(refreshTick, hasReadSms, contacts) {
         if (hasReadSms) {
-            threads = withContext(Dispatchers.IO) {
-                SmsRepo.loadThreads(context, SmsRepo.contactMap(contacts))
+            val fresh = withContext(Dispatchers.IO) {
+                SmsRepo.loadThreads(context, SmsRepo.contactMap(contacts)).also { ThreadCache.save(context, it) }
             }
+            // Chỉ đổi danh sách khi có thay đổi thật, để không giật/nhảy vị trí cuộn
+            if (fresh != threads) threads = fresh
         }
     }
 
@@ -353,6 +356,7 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
 
             else -> ThreadListScreen(
                 threads = threads,
+                listState = threadListState,
                 query = query,
                 onQueryChange = { query = it },
                 isDefault = isDefault,
@@ -423,6 +427,7 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
 @Composable
 private fun ThreadListScreen(
     threads: List<ThreadItem>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     query: String,
     onQueryChange: (String) -> Unit,
     isDefault: Boolean,
@@ -508,6 +513,7 @@ private fun ThreadListScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 90.dp)
                 ) {
