@@ -643,11 +643,29 @@ fun OppoDialerScreen(
                             }
                         }
                     }
-                } else if (selectedTab == 0 && showDialpad && dialedNumber.isNotEmpty()) {
+                } else if (selectedTab == 0 && dialedNumber.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 360.dp)
+                        contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, if (showDialpad) 360.dp else 90.dp)
                     ) {
+                        if (!showDialpad) {
+                            item(key = "clear_search") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Đang tìm: $dialedNumber",
+                                        fontSize = 13.sp,
+                                        color = OppoTextSecondary,
+                                        modifier = Modifier.weight(1f).padding(start = 4.dp)
+                                    )
+                                    TextButton(onClick = { dialedNumber = ""; dialCursor = 0 }) {
+                                        Text("Xóa số", color = OppoGreen)
+                                    }
+                                }
+                            }
+                        }
                         val typed = dialTyped
                         val matched = dialMatched
                         val similar = dialSimilar
