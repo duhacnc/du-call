@@ -41,6 +41,7 @@ jobs:
             sms/build/outputs/apk/debug/sms-debug.apk
             fakecall/build/outputs/apk/debug/fakecall-debug.apk
             hub/build/outputs/apk/debug/hub-debug.apk
+            phone/build/outputs/apk/debug/phone-debug.apk
           retention-days: 30
 
       - name: Publish APK to Releases (moi app mot ban rieng)
@@ -52,6 +53,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk DuCall.apk
           cp sms/build/outputs/apk/debug/sms-debug.apk DuMessage.apk
           cp hub/build/outputs/apk/debug/hub-debug.apk DuHub.apk
+          cp phone/build/outputs/apk/debug/phone-debug.apk DuPhone.apk
           SHARED="build.gradle.kts settings.gradle.kts gradle.properties debug.keystore gradle"
           publish() {
             prefix="$1"; dir="$2"; apk="$3"; title="$4"
@@ -70,3 +72,4 @@ jobs:
           publish call app DuCall.apk "Du Call"
           publish message sms DuMessage.apk "Du Message"
           publish hub hub DuHub.apk "Du Hub"
+          publish phone phone DuPhone.apk "Du Phone"
