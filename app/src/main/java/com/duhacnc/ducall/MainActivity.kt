@@ -359,17 +359,45 @@ fun OppoDialerScreen(
                     }
                 }
 
-                val filteredContacts = remember(contacts, searchQuery) {
+                // Chỉ số tìm kiếm tính một lần khi danh bạ đổi, gõ phím chỉ còn so khớp chuỗi.
+                val contactIndex = remember(contacts) {
+                    contacts.map { c ->
+                        ContactIdx(
+                            c,
+                            TelecomHelper.foldVietnamese(c.name),
+                            canonicalPhone(c.number),
+                            c.number.filter { it.isDigit() }
+                        )
+                    }
+                }
+                val filteredContacts = remember(contactIndex, searchQuery) {
                     val qRaw = searchQuery.trim()
                     if (qRaw.isBlank()) contacts
                     else {
                         val qFolded = TelecomHelper.foldVietnamese(qRaw)
-                        val qDigits = TelecomHelper.normalizeNumber(qRaw)
-                        contacts.filter {
-                            TelecomHelper.foldVietnamese(it.name).contains(qFolded) ||
-                                (qDigits.isNotEmpty() && TelecomHelper.normalizeNumber(it.number).contains(qDigits))
-                        }
+                        val qDigits = qRaw.filter { it.isDigit() }
+                        val qCanon = canonicalPhone(qRaw)
+                        contactIndex.filter {
+                            it.folded.contains(qFolded) ||
+                                (qDigits.isNotEmpty() && (it.digits.contains(qDigits) || (qCanon.isNotEmpty() && it.canon.contains(qCanon))))
+                        }.map { it.contact }
                     }
+                }
+                val dialTyped = remember(dialedNumber) { canonicalPhone(dialedNumber) }
+                val dialMatched = remember(contactIndex, dialTyped) {
+                    if (dialTyped.isEmpty()) emptyList() else contactIndex.filter { it.canon == dialTyped }.map { it.contact }
+                }
+                val dialSimilar = remember(contactIndex, dialTyped) {
+                    if (dialTyped.length < 4) emptyList() else contactIndex
+                        .filter { it.canon != dialTyped && it.canon.contains(dialTyped) }
+                        .sortedBy {
+                            when {
+                                it.canon.startsWith(dialTyped) -> 0
+                                it.canon.endsWith(dialTyped) -> 1
+                                else -> 2
+                            }
+                        }
+                        .take(40).map { it.contact }
                 }
 
                 if (selectedTab == 2) {
@@ -615,30 +643,14 @@ fun OppoDialerScreen(
                             }
                         }
                     }
-                } else if (showDialpad && dialedNumber.isNotEmpty()) {
+                } else if (selectedTab == 0 && showDialpad && dialedNumber.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 360.dp)
                     ) {
-                        val typed = canonicalPhone(dialedNumber)
-                        val matched = if (typed.isEmpty()) emptyList() else contacts.filter {
-                            canonicalPhone(it.number) == typed
-                        }
-                        // Từ 4 số trở lên: gợi ý các liên hệ có chứa dãy số đã bấm (liền nhau).
-                        val similar = if (typed.length < 4) emptyList() else contacts
-                            .filter {
-                                val c = canonicalPhone(it.number)
-                                c != typed && c.contains(typed)
-                            }
-                            .sortedBy {
-                                val c = canonicalPhone(it.number)
-                                when {
-                                    c.startsWith(typed) -> 0
-                                    c.endsWith(typed) -> 1
-                                    else -> 2
-                                }
-                            }
-                            .take(40)
+                        val typed = dialTyped
+                        val matched = dialMatched
+                        val similar = dialSimilar
                         if (matched.isNotEmpty()) {
                             item(key = "saved_header") {
                                 Text(
@@ -1798,3 +1810,11 @@ fun DialNumberField(
         )
     }
 }
+
+
+class ContactIdx(
+    val contact: ContactItem,
+    val folded: String,
+    val canon: String,
+    val digits: String
+)
