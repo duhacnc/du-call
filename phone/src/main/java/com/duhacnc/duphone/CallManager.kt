@@ -23,6 +23,50 @@ data class ActiveCallUiState(
 )
 
 object CallManager {
+    // ---- Cuộc gọi ảo (không gọi tới đầu dây bên kia) ----
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var fakeActive = false
+    private var fakeToken = 0
+
+    val isFake: Boolean get() = fakeActive
+
+    fun startFakeCall(context: android.content.Context, number: String) {
+        val app = context.applicationContext
+        fakeActive = true
+        val token = ++fakeToken
+        _uiState.value = ActiveCallUiState(
+            hasCall = true,
+            number = number,
+            contactName = TelecomHelper.lookupContactName(app, number),
+            state = Call.STATE_DIALING
+        )
+        app.startActivity(
+            android.content.Intent(app, InCallActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        )
+        val delayMs = (2000..5000).random().toLong()
+        handler.postDelayed({
+            if (fakeActive && token == fakeToken) {
+                _uiState.value = _uiState.value.copy(
+                    state = Call.STATE_ACTIVE,
+                    connectTimeMillis = System.currentTimeMillis()
+                )
+            }
+        }, delayMs)
+    }
+
+    private fun endFakeCall() {
+        val token = ++fakeToken
+        _uiState.value = _uiState.value.copy(state = Call.STATE_DISCONNECTED)
+        handler.postDelayed({
+            if (token == fakeToken) {
+                fakeActive = false
+                _uiState.value = ActiveCallUiState(hasCall = false)
+            }
+        }, 600)
+    }
+    // -----------------------------------------------------
+
     private var currentCall: Call? = null
     var inCallService: CallService? = null
 
@@ -43,6 +87,8 @@ object CallManager {
     }
 
     fun setCall(call: Call) {
+        fakeActive = false
+        fakeToken++
         currentCall?.unregisterCallback(callback)
         currentCall = call
         call.registerCallback(callback)
@@ -114,6 +160,7 @@ object CallManager {
     }
 
     fun toggleRecording() {
+        if (fakeActive) return
         val service = inCallService ?: return
         if (CallRecorder.isRecording) {
             CallRecorder.stopRecording(service)
@@ -141,6 +188,7 @@ object CallManager {
     }
 
     fun hangupOrReject() {
+        if (fakeActive) { endFakeCall(); return }
         val call = currentCall ?: return
         if (getCallState(call) == Call.STATE_RINGING) {
             call.reject(false, null)
@@ -155,6 +203,11 @@ object CallManager {
     }
 
     fun toggleHold() {
+        if (fakeActive) {
+            val s = _uiState.value
+            _uiState.value = s.copy(state = if (s.state == Call.STATE_HOLDING) Call.STATE_ACTIVE else Call.STATE_HOLDING, isOnHold = s.state != Call.STATE_HOLDING)
+            return
+        }
         val call = currentCall ?: return
         if (getCallState(call) == Call.STATE_HOLDING) {
             call.unhold()
@@ -164,12 +217,14 @@ object CallManager {
     }
 
     fun toggleMute() {
+        if (fakeActive) { _uiState.value = _uiState.value.copy(isMuted = !_uiState.value.isMuted); return }
         val service = inCallService ?: return
         service.setMuted(!_uiState.value.isMuted)
     }
 
     @Suppress("DEPRECATION")
     fun toggleSpeaker() {
+        if (fakeActive) { _uiState.value = _uiState.value.copy(isSpeaker = !_uiState.value.isSpeaker); return }
         val service = inCallService ?: return
         val newRoute = if (_uiState.value.isSpeaker) {
             CallAudioState.ROUTE_EARPIECE

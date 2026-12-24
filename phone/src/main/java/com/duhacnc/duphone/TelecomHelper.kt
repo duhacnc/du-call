@@ -88,6 +88,11 @@ object TelecomHelper {
     fun placeCall(context: Context, rawNumber: String, simHandle: PhoneAccountHandle?) {
         val cleaned = rawNumber.trim()
         if (cleaned.isEmpty()) return
+        // Chế độ gọi ảo: không đặt cuộc gọi thật, chỉ mô phỏng màn hình cuộc gọi.
+        if (SettingsManager.load(context).fakeCalls) {
+            CallManager.startFakeCall(context, cleaned)
+            return
+        }
         val tm = context.getSystemService(TelecomManager::class.java)
         val uri = Uri.fromParts("tel", cleaned, null)
         val extras = Bundle().apply {

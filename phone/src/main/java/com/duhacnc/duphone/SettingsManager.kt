@@ -7,7 +7,8 @@ data class DialerPrefs(
     val autoOpenDialpad: Boolean = true,
     val autoRecordCalls: Boolean = false,
     val recordingSource: String = "voice_call",
-    val recordingFormat: String = "m4a"
+    val recordingFormat: String = "m4a",
+    val fakeCalls: Boolean = false
 )
 
 object SettingsManager {
@@ -20,7 +21,8 @@ object SettingsManager {
             autoOpenDialpad = sp.getBoolean("auto_open_dialpad", true),
             autoRecordCalls = sp.getBoolean("auto_record_calls", false),
             recordingSource = sp.getString("recording_source", "voice_call") ?: "voice_call",
-            recordingFormat = sp.getString("recording_format", "m4a") ?: "m4a"
+            recordingFormat = sp.getString("recording_format", "m4a") ?: "m4a",
+            fakeCalls = sp.getBoolean("fake_calls", false)
         )
     }
 
@@ -31,6 +33,7 @@ object SettingsManager {
             .putBoolean("auto_record_calls", prefs.autoRecordCalls)
             .putString("recording_source", prefs.recordingSource)
             .putString("recording_format", prefs.recordingFormat)
+            .putBoolean("fake_calls", prefs.fakeCalls)
             .apply()
     }
 }

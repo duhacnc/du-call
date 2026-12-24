@@ -500,6 +500,49 @@ fun OppoDialerScreen(
                         item {
                             Card(
                                 colors = CardDefaults.cardColors(
+                                    containerColor = if (settings.fakeCalls) Color(0xFFFFF3E0)
+                                    else if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "Chế độ gọi ảo",
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (settings.isDarkTheme && !settings.fakeCalls) Color.White else OppoTextPrimary
+                                            )
+                                            Text(
+                                                if (settings.fakeCalls) "ĐANG BẬT: mọi cuộc gọi đi chỉ mô phỏng, không gọi tới đầu dây bên kia"
+                                                else "Tắt: gọi bình thường",
+                                                fontSize = 12.sp,
+                                                color = if (settings.fakeCalls) Color(0xFFE65100) else OppoTextSecondary
+                                            )
+                                        }
+                                        Switch(
+                                            checked = settings.fakeCalls,
+                                            onCheckedChange = { updateSettings(settings.copy(fakeCalls = it)) }
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        "Cuộc gọi ảo tự nhảy giây sau 2-5 giây và kết thúc khi bấm Kết thúc. Không ghi vào nhật ký cuộc gọi của máy.",
+                                        fontSize = 12.sp,
+                                        color = OppoTextSecondary
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
                                     containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
                                 ),
                                 shape = RoundedCornerShape(16.dp),
