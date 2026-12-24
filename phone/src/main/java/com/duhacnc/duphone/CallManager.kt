@@ -27,11 +27,15 @@ object CallManager {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var fakeActive = false
     private var fakeToken = 0
+    private var fakeAppCtx: android.content.Context? = null
+    private var fakeStartMillis = 0L
 
     val isFake: Boolean get() = fakeActive
 
     fun startFakeCall(context: android.content.Context, number: String) {
         val app = context.applicationContext
+        fakeAppCtx = app
+        fakeStartMillis = System.currentTimeMillis()
         fakeActive = true
         val token = ++fakeToken
         _uiState.value = ActiveCallUiState(
@@ -57,7 +61,11 @@ object CallManager {
 
     private fun endFakeCall() {
         val token = ++fakeToken
-        _uiState.value = _uiState.value.copy(state = Call.STATE_DISCONNECTED)
+        val st = _uiState.value
+        val now = System.currentTimeMillis()
+        val dur = if (st.connectTimeMillis > 0L) (now - st.connectTimeMillis) / 1000L else 0L
+        fakeAppCtx?.let { FakeCallStore.add(it, st.number, fakeStartMillis, dur) }
+        _uiState.value = st.copy(state = Call.STATE_DISCONNECTED)
         handler.postDelayed({
             if (token == fakeToken) {
                 fakeActive = false

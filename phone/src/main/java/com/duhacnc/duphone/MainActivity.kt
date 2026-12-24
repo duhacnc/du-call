@@ -147,7 +147,8 @@ fun OppoDialerScreen(
         val loadedContacts = TelecomHelper.loadContacts(context)
         simList = loadedSims
         contacts = loadedContacts
-        callLogs = TelecomHelper.loadCallLogs(context, loadedContacts, loadedSims)
+        callLogs = (TelecomHelper.loadCallLogs(context, loadedContacts, loadedSims) +
+            FakeCallStore.load(context, loadedContacts)).sortedByDescending { it.date }
         recordings = CallRecorder.listRecordings(context)
     }
 
