@@ -243,7 +243,15 @@ object TelecomHelper {
         return logs
     }
 
-    fun saveContact(context: Context, fullName: String, phoneNumber: String): Boolean {
+    /** Viết hoa chữ cái đầu mỗi từ: "anh phong ở 124" -> "Anh Phong Ở 124". Giữ nguyên các chữ còn lại. */
+    fun capitalizeWords(raw: String): String =
+        raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { w ->
+            val i = w.indexOfFirst { it.isLetter() }
+            if (i < 0) w else w.substring(0, i) + w[i].uppercaseChar() + w.substring(i + 1)
+        }
+
+    fun saveContact(context: Context, rawName: String, phoneNumber: String): Boolean {
+        val fullName = capitalizeWords(rawName)
         if (fullName.isBlank() || phoneNumber.isBlank()) return false
         val ops = ArrayList<ContentProviderOperation>()
         ops.add(
@@ -351,7 +359,7 @@ object TelecomHelper {
      * Nếu số chưa có trong danh bạ thì tạo liên hệ mới.
      */
     fun updateContactName(context: Context, number: String, newName: String): Boolean {
-        val name = newName.trim()
+        val name = capitalizeWords(newName)
         if (name.isEmpty() || number.isBlank()) return false
         val resolver = context.contentResolver
 
