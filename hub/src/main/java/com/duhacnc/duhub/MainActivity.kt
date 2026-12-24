@@ -85,12 +85,14 @@ private fun fetchLatest(): Release? {
             val o = releases.getJSONObject(i)
             if (o.optBoolean("draft") || o.optBoolean("prerelease")) continue
             val tag = o.getString("tag_name")
-            if (newest == null) newest = tag
+            if (newest == null || tagNum(tag) > tagNum(newest)) newest = tag
             val arr = o.getJSONArray("assets")
             for (j in 0 until arr.length()) {
                 val a = arr.getJSONObject(j)
                 val name = a.getString("name")
-                if (!map.containsKey(name)) map[name] = AssetRef(tag, a.getString("browser_download_url"))
+                // Lấy bản có số lớn nhất (GitHub không đảm bảo thứ tự theo số bản).
+                val cur = map[name]
+                if (cur == null || tagNum(tag) > tagNum(cur.tag)) map[name] = AssetRef(tag, a.getString("browser_download_url"))
             }
         }
         Release(newest ?: "", map)
