@@ -624,6 +624,21 @@ fun OppoDialerScreen(
                         val matched = if (typed.isEmpty()) emptyList() else contacts.filter {
                             canonicalPhone(it.number) == typed
                         }
+                        // Từ 4 số trở lên: gợi ý các liên hệ có chứa dãy số đã bấm (liền nhau).
+                        val similar = if (typed.length < 4) emptyList() else contacts
+                            .filter {
+                                val c = canonicalPhone(it.number)
+                                c != typed && c.contains(typed)
+                            }
+                            .sortedBy {
+                                val c = canonicalPhone(it.number)
+                                when {
+                                    c.startsWith(typed) -> 0
+                                    c.endsWith(typed) -> 1
+                                    else -> 2
+                                }
+                            }
+                            .take(40)
                         if (matched.isNotEmpty()) {
                             item(key = "saved_header") {
                                 Text(
@@ -646,6 +661,22 @@ fun OppoDialerScreen(
                                     onSave = { saveDialogNumber = dialedNumber },
                                     onSms = { openSmsApp(context, dialedNumber) },
                                     onZalo = { openZalo(context, dialedNumber) }
+                                )
+                            }
+                        }
+                        if (similar.isNotEmpty()) {
+                            item(key = "similar_header") {
+                                Text(
+                                    "Số trong danh bạ có chứa $typed",
+                                    fontSize = 13.sp,
+                                    color = OppoTextSecondary,
+                                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(similar, key = { "s_${it.id}_${it.number}" }) { contact ->
+                                ContactRowItem(
+                                    contact = contact,
+                                    onCallClick = { initiateCall(contact.number, null) }
                                 )
                             }
                         }
