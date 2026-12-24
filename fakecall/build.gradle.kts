@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (project.findProperty("buildNum") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("buildTag") as String?) ?: "1.0.0"
+        versionName = (project.findProperty("buildNum") as String?)?.let { "fakecall-$it" } ?: "1.0.0"
 
         vectorDrawables {
             useSupportLibrary = true

@@ -229,7 +229,7 @@ private fun HubScreen() {
                     when {
                         loading -> "Đang kiểm tra bản mới..."
                         loadFailed -> "Không kết nối được GitHub"
-                        release != null -> "Bản mới nhất: ${release!!.newestTag}"
+                        release != null -> "Mỗi app cập nhật riêng"
                         else -> ""
                     },
                     fontSize = 13.sp,
