@@ -620,12 +620,26 @@ fun OppoDialerScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 360.dp)
                     ) {
-                        val digits = dialedNumber.filter { it.isDigit() }
-                        val isSaved = digits.length >= 6 && contacts.any {
-                            val d = it.number.filter { c -> c.isDigit() }
-                            d.length >= 6 && d.takeLast(9) == digits.takeLast(9)
+                        val typed = canonicalPhone(dialedNumber)
+                        val matched = if (typed.isEmpty()) emptyList() else contacts.filter {
+                            canonicalPhone(it.number) == typed
                         }
-                        if (digits.length >= 3 && !isSaved) {
+                        if (matched.isNotEmpty()) {
+                            item(key = "saved_header") {
+                                Text(
+                                    "Đã lưu trong danh bạ",
+                                    fontSize = 13.sp,
+                                    color = OppoTextSecondary,
+                                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(matched, key = { "m_${it.id}_${it.number}" }) { contact ->
+                                ContactRowItem(
+                                    contact = contact,
+                                    onCallClick = { initiateCall(contact.number, null) }
+                                )
+                            }
+                        } else {
                             item(key = "unknown_number_actions") {
                                 UnknownNumberActions(
                                     number = dialedNumber,
@@ -634,12 +648,6 @@ fun OppoDialerScreen(
                                     onZalo = { openZalo(context, dialedNumber) }
                                 )
                             }
-                        }
-                        items(filteredContacts, key = { "${it.id}_${it.number}" }) { contact ->
-                            ContactRowItem(
-                                contact = contact,
-                                onCallClick = { initiateCall(contact.number, null) }
-                            )
                         }
                     }
                 } else if (selectedTab == 0) {
@@ -1101,7 +1109,7 @@ fun ContactRowItem(
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Default.Chat, contentDescription = "Thử mở Zalo", tint = Color(0xFF0068FF))
+                Icon(Icons.Default.Chat, contentDescription = "Mở Zalo", tint = Color(0xFF0068FF))
                 Text("Zalo", fontSize = 10.sp, color = Color(0xFF0068FF))
             }
             Spacer(modifier = Modifier.width(6.dp))
@@ -1590,16 +1598,37 @@ fun openZalo(context: android.content.Context, number: String) {
     var d = number.filter { it.isDigit() }
     if (d.startsWith("0")) d = "84" + d.drop(1)
     if (d.isEmpty()) return
-    val uri = Uri.parse("https://zalo.me/$d")
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.zing.zalo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
+    val pkg = "com.zing.zalo"
+    val installed = try { context.packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
+    if (!installed) {
+        Toast.makeText(context, "Máy chưa cài ứng dụng Zalo", Toast.LENGTH_SHORT).show()
+        return
+    }
+    // Chỉ mở bằng app Zalo, không mở web.
+    val uris = listOf("https://zalo.me/$d", "zalo://conversation?phone=$d")
+    for (u in uris) {
         try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
         } catch (_: Exception) {
-            Toast.makeText(context, "Không mở được Zalo", Toast.LENGTH_SHORT).show()
         }
     }
+    try {
+        context.packageManager.getLaunchIntentForPackage(pkg)?.let {
+            context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Toast.makeText(context, "Đã mở Zalo, hãy tìm số $number", Toast.LENGTH_LONG).show()
+            return
+        }
+    } catch (_: Exception) {
+    }
+    Toast.makeText(context, "Không mở được Zalo", Toast.LENGTH_SHORT).show()
+}
+
+/** Chuẩn hóa số để so sánh: bỏ ký tự lạ, +84/84 -> 0. */
+fun canonicalPhone(raw: String): String {
+    var d = raw.filter { it.isDigit() }
+    if (d.startsWith("84") && d.length >= 10) d = "0" + d.drop(2)
+    return d
 }
 
 /** Thẻ gợi ý hiện trên bàn phím khi số đang bấm chưa có trong danh bạ. */
@@ -1623,9 +1652,9 @@ fun UnknownNumberActions(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                UnknownActionButton(Icons.Default.PersonAdd, "Thêm danh bạ", Modifier.weight(1f), onSave)
+                UnknownActionButton(Icons.Default.PersonAdd, "Lưu danh bạ", Modifier.weight(1f), onSave)
                 UnknownActionButton(Icons.Default.Sms, "Nhắn SMS", Modifier.weight(1f), onSms)
-                UnknownActionButton(Icons.Default.Chat, "Thử mở Zalo", Modifier.weight(1f), onZalo)
+                UnknownActionButton(Icons.Default.Chat, "Mở Zalo", Modifier.weight(1f), onZalo)
             }
         }
     }
