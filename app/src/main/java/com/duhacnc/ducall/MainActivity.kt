@@ -472,6 +472,52 @@ fun OppoDialerScreen(
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     val textColor = if (settings.isDarkTheme) Color.White else OppoTextPrimary
+                                    val nm = context.getSystemService(android.app.NotificationManager::class.java)
+                                    val chImportance = if (android.os.Build.VERSION.SDK_INT >= 26)
+                                        nm.getNotificationChannel("incoming_call_v2")?.importance else null
+                                    val fsiOk = if (android.os.Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true
+                                    val pm = context.getSystemService(android.os.PowerManager::class.java)
+                                    val battOk = pm.isIgnoringBatteryOptimizations(context.packageName)
+                                    val notifOn = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+                                    fun mark(ok: Boolean) = if (ok) "✔ " else "✘ "
+                                    Text("Kiểm tra cuộc gọi đến", fontWeight = FontWeight.Bold, color = textColor)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        mark(isDefault) + "Là ứng dụng điện thoại mặc định\n" +
+                                            mark(notifOn) + "Thông báo của app đang bật\n" +
+                                            mark(chImportance == null || chImportance >= android.app.NotificationManager.IMPORTANCE_HIGH) +
+                                            "Thông báo cuộc gọi ở mức cao (hiện banner)" +
+                                            (if (chImportance != null) " [mức $chImportance]" else "") + "\n" +
+                                            mark(overlayOk) + "Hiển thị trên ứng dụng khác\n" +
+                                            mark(fsiOk) + "Cho phép thông báo toàn màn hình\n" +
+                                            mark(battOk) + "Pin không bị hạn chế",
+                                        fontSize = 13.sp,
+                                        color = textColor
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        "Bấm \"Thử cuộc gọi đến\", rồi thoát sang app khác (hoặc khóa màn hình) trong 8 giây: phải thấy thẻ Trả lời / Từ chối và thông báo. Nếu không thấy, hãy chụp mục này gửi mình.",
+                                        fontSize = 12.sp,
+                                        color = OppoTextSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = { CallTest.run(context) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = OppoGreen)
+                                    ) { Text("Thử cuộc gọi đến") }
+                                }
+                            }
+                        }
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    val textColor = if (settings.isDarkTheme) Color.White else OppoTextPrimary
                                     Text("Bong bóng nổi khi gọi", fontWeight = FontWeight.Bold, color = textColor)
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
