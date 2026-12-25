@@ -138,6 +138,22 @@ fun OppoDialerScreen(
 
     var overlayOk by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
 
+    fun updateSettings(next: DialerPrefs) {
+        SettingsManager.save(context, next)
+        settingsState.value = next
+    }
+
+    fun refreshAll() {
+        overlayOk = android.provider.Settings.canDrawOverlays(context)
+        isDefault = TelecomHelper.isDefaultDialer(context)
+        val loadedSims = TelecomHelper.getSimList(context)
+        val loadedContacts = TelecomHelper.loadContacts(context)
+        simList = loadedSims
+        contacts = loadedContacts
+        callLogs = TelecomHelper.loadCallLogs(context, loadedContacts, loadedSims)
+        recordings = CallRecorder.listRecordings(context)
+    }
+
     var showContactSettings by remember { mutableStateOf(false) }
     var contactSource by remember { mutableStateOf(ContactTools.savedSource(context)) }
     val scopeIO = rememberCoroutineScope()
@@ -167,21 +183,6 @@ fun OppoDialerScreen(
         }
     }
 
-    fun updateSettings(next: DialerPrefs) {
-        SettingsManager.save(context, next)
-        settingsState.value = next
-    }
-
-    fun refreshAll() {
-        overlayOk = android.provider.Settings.canDrawOverlays(context)
-        isDefault = TelecomHelper.isDefaultDialer(context)
-        val loadedSims = TelecomHelper.getSimList(context)
-        val loadedContacts = TelecomHelper.loadContacts(context)
-        simList = loadedSims
-        contacts = loadedContacts
-        callLogs = TelecomHelper.loadCallLogs(context, loadedContacts, loadedSims)
-        recordings = CallRecorder.listRecordings(context)
-    }
 
     val requiredPermissions = remember {
         buildList {
