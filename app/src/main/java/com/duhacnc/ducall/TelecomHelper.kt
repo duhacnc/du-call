@@ -256,8 +256,8 @@ object TelecomHelper {
         val ops = ArrayList<ContentProviderOperation>()
         ops.add(
             ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, ContactTools.savedSource(context).type)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, ContactTools.savedSource(context).name)
                 .build()
         )
         ops.add(

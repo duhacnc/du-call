@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
 import android.widget.Toast
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -135,6 +138,35 @@ fun OppoDialerScreen(
 
     var overlayOk by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
 
+    var showContactSettings by remember { mutableStateOf(false) }
+    var contactSource by remember { mutableStateOf(ContactTools.savedSource(context)) }
+    val scopeIO = rememberCoroutineScope()
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scopeIO.launch {
+            val r = withContext(Dispatchers.IO) {
+                try { ContactTools.importVcf(context, uri, contacts) } catch (_: Exception) { -1 to 0 }
+            }
+            Toast.makeText(
+                context,
+                if (r.first < 0) "Không đọc được file danh bạ" else "Đã nhập ${r.first} liên hệ mới, bỏ qua ${r.second} liên hệ trùng số",
+                Toast.LENGTH_LONG
+            ).show()
+            refreshAll()
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-vcard")) { uri ->
+        if (uri != null) scopeIO.launch {
+            val n = withContext(Dispatchers.IO) {
+                try { ContactTools.exportVcf(context, uri, contacts) } catch (_: Exception) { -1 }
+            }
+            Toast.makeText(
+                context,
+                if (n < 0) "Xuất danh bạ thất bại" else "Đã xuất $n liên hệ ra file .vcf",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     fun updateSettings(next: DialerPrefs) {
         SettingsManager.save(context, next)
         settingsState.value = next
@@ -234,6 +266,51 @@ fun OppoDialerScreen(
         }
     }
 
+    if (showContactSettings) {
+        val sources = remember(showContactSettings) { ContactTools.availableSources(context) }
+        AlertDialog(
+            onDismissRequest = { showContactSettings = false },
+            title = { Text("Cài đặt danh bạ") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Tổng cộng ${ContactTools.contactCount(contacts)} liên hệ", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Nhập danh bạ", fontWeight = FontWeight.Bold)
+                    Text("Từ file .vcf trên máy hoặc Google Drive. Liên hệ trùng số sẽ được bỏ qua.", fontSize = 12.sp, color = OppoTextSecondary)
+                    TextButton(onClick = {
+                        showContactSettings = false
+                        importLauncher.launch(arrayOf("text/x-vcard", "text/vcard", "text/directory", "application/octet-stream", "*/*"))
+                    }) { Text("Chọn file .vcf để nhập", color = OppoGreen) }
+                    Text("Xuất danh bạ", fontWeight = FontWeight.Bold)
+                    Text("Lưu toàn bộ danh bạ thành file .vcf, có thể chọn lưu lên Google Drive.", fontSize = 12.sp, color = OppoTextSecondary)
+                    TextButton(onClick = {
+                        showContactSettings = false
+                        exportLauncher.launch("danh_ba_du_call.vcf")
+                    }) { Text("Xuất ra file .vcf", color = OppoGreen) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Nơi lưu liên hệ mới", fontWeight = FontWeight.Bold)
+                    Text("Liên hệ thêm mới và nhập từ file sẽ lưu vào nơi này.", fontSize = 12.sp, color = OppoTextSecondary)
+                    sources.forEach { src ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                ContactTools.saveSource(context, src)
+                                contactSource = src
+                            }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = contactSource == src, onClick = {
+                                ContactTools.saveSource(context, src)
+                                contactSource = src
+                            })
+                            Text(src.label, fontSize = 14.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showContactSettings = false }) { Text("Xong", color = OppoGreen) } }
+        )
+    }
+
     Scaffold(
         containerColor = if (settings.isDarkTheme) Color(0xFF12171E) else OppoBg,
         bottomBar = {
@@ -291,13 +368,31 @@ fun OppoDialerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = if (selectedTab == 0) "Du Call" else "Danh bạ",
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = OppoTextPrimary
-                            )
+                            Column {
+                                Text(
+                                    text = if (selectedTab == 0) "Du Call" else "Danh bạ",
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OppoTextPrimary
+                                )
+                                if (selectedTab == 1) {
+                                    Text(
+                                        "Tổng cộng ${ContactTools.contactCount(contacts)} liên hệ",
+                                        fontSize = 13.sp,
+                                        color = OppoTextSecondary
+                                    )
+                                }
+                            }
                             Row {
+                                if (selectedTab == 1) {
+                                    IconButton(onClick = { showContactSettings = true }) {
+                                        Icon(
+                                            Icons.Default.Settings,
+                                            contentDescription = "Cài đặt danh bạ",
+                                            tint = OppoTextPrimary
+                                        )
+                                    }
+                                }
                                 IconButton(onClick = { saveDialogNumber = dialedNumber }) {
                                     Icon(
                                         Icons.Default.PersonAdd,
