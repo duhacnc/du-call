@@ -1,0 +1,47 @@
+name: Build Du Hub
+
+on:
+  push:
+    branches: [ 'ducall-*' ]
+    paths:
+      - 'hub/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'debug.keystore'
+      - '.github/workflows/build-hub.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # So ban = so lan chay + 100 de luon lon hon cac ban cu (call-38, ...)
+      - name: Build Du Hub
+        run: |
+          NUM=$(( ${{ github.run_number }} + 100 ))
+          echo "NUM=$NUM" >> $GITHUB_ENV
+          gradle :hub:assembleDebug --no-daemon -PbuildNum=$NUM
+
+      - name: Phat hanh Du Hub (ban rieng)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          cp hub/build/outputs/apk/debug/hub-debug.apk DuHub.apk
+          gh release create "hub-$NUM" DuHub.apk --title "Du Hub #$NUM" \
+            --notes "Du Hub - ban rieng, cap nhat doc lap." --target "$SHA"

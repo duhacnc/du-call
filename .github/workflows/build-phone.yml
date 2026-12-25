@@ -1,0 +1,47 @@
+name: Build Du Phone
+
+on:
+  push:
+    branches: [ 'ducall-*' ]
+    paths:
+      - 'phone/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'debug.keystore'
+      - '.github/workflows/build-phone.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # So ban = so lan chay + 100 de luon lon hon cac ban cu (call-38, ...)
+      - name: Build Du Phone
+        run: |
+          NUM=$(( ${{ github.run_number }} + 100 ))
+          echo "NUM=$NUM" >> $GITHUB_ENV
+          gradle :phone:assembleDebug --no-daemon -PbuildNum=$NUM
+
+      - name: Phat hanh Du Phone (ban rieng)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          cp phone/build/outputs/apk/debug/phone-debug.apk DuPhone.apk
+          gh release create "phone-$NUM" DuPhone.apk --title "Du Phone #$NUM" \
+            --notes "Du Phone - ban rieng, cap nhat doc lap." --target "$SHA"

@@ -1,0 +1,47 @@
+name: Build Du Message
+
+on:
+  push:
+    branches: [ 'ducall-*' ]
+    paths:
+      - 'sms/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'debug.keystore'
+      - '.github/workflows/build-message.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # So ban = so lan chay + 100 de luon lon hon cac ban cu (call-38, ...)
+      - name: Build Du Message
+        run: |
+          NUM=$(( ${{ github.run_number }} + 100 ))
+          echo "NUM=$NUM" >> $GITHUB_ENV
+          gradle :sms:assembleDebug --no-daemon -PbuildNum=$NUM
+
+      - name: Phat hanh Du Message (ban rieng)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          cp sms/build/outputs/apk/debug/sms-debug.apk DuMessage.apk
+          gh release create "message-$NUM" DuMessage.apk --title "Du Message #$NUM" \
+            --notes "Du Message - ban rieng, cap nhat doc lap." --target "$SHA"
