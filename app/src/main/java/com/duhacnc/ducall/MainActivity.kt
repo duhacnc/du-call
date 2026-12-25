@@ -315,6 +315,7 @@ fun OppoDialerScreen(
                             }
                         }
 
+                        UpdateBanner("call", "DuCall.apk")
                         if (!isDefault) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Card(

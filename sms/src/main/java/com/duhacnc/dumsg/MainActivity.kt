@@ -524,6 +524,7 @@ private fun ThreadListScreen(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
+                    UpdateBanner("message", "DuMessage.apk")
                     if (!isDefault) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Banner(
