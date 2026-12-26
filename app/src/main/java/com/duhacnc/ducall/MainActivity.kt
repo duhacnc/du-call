@@ -701,6 +701,12 @@ fun OppoDialerScreen(
                                         fontSize = 12.sp,
                                         color = OppoTextSecondary
                                     )
+                                    val trace = remember { CallTrace.read(context) }
+                                    if (trace.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text("Nhật ký cuộc gọi gần nhất", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = textColor)
+                                        Text(trace, fontSize = 11.sp, color = OppoTextSecondary)
+                                    }
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Button(
                                         onClick = { CallTest.run(context) },

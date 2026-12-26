@@ -19,6 +19,7 @@ class IncomingCallOverlay(private val context: Context) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private var root: View? = null
     private var shownKey = ""
+    private var shownAt = 0L
 
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
@@ -43,9 +44,13 @@ class IncomingCallOverlay(private val context: Context) {
 
     fun show(title: String, subtitle: String) {
         val key = "$title|$subtitle"
-        if (root != null && key == shownKey) return
+        val r = root
+        if (r != null && key == shownKey &&
+            (r.isAttachedToWindow || System.currentTimeMillis() - shownAt < 1500L)
+        ) return
         hide()
         shownKey = key
+        shownAt = System.currentTimeMillis()
 
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -102,8 +107,10 @@ class IncomingCallOverlay(private val context: Context) {
         try {
             wm.addView(holder, lp)
             root = holder
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             root = null
+            shownKey = ""
+            CallTrace.add(context, "Không dựng được thẻ nổi: ${e.javaClass.simpleName}")
         }
     }
 

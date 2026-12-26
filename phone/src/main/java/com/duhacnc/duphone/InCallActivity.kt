@@ -39,16 +39,19 @@ import kotlinx.coroutines.delay
 
 class InCallActivity : ComponentActivity() {
 
-    @Suppress("DEPRECATION")
-    override fun onStart() {
-        super.onStart()
-        CallManager.inCallVisible.value = true
-    }
+    // "Đang hiện" chỉ khi thật sự ở trên cùng và có tiêu điểm; nếu chỉ vừa khởi động nền
+    // hoặc nằm sau màn hình khóa thì thẻ nổi vẫn phải hiện.
+    private var resumed = false
+    private var focused = false
+    private fun updVisible() { CallManager.inCallVisible.value = resumed && focused }
 
-    override fun onStop() {
-        super.onStop()
-        CallManager.inCallVisible.value = false
+    override fun onResume() { super.onResume(); resumed = true; updVisible() }
+    override fun onPause() { super.onPause(); resumed = false; updVisible() }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus); focused = hasFocus; updVisible()
     }
+    override fun onStop() { super.onStop(); resumed = false; focused = false; updVisible() }
+    override fun onDestroy() { super.onDestroy(); resumed = false; focused = false; updVisible() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

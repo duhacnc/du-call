@@ -60,6 +60,13 @@ class CallService : InCallService() {
             while (true) {
                 delay(1000L)
                 bubble.tick()
+                // Canh chừng: đang đổ chuông mà thẻ nổi bị hệ thống gỡ/không hiện thì dựng lại.
+                val st = CallManager.uiState.value
+                if (st.hasCall && st.state == Call.STATE_RINGING && !CallManager.inCallVisible.value &&
+                    Settings.canDrawOverlays(this@CallService)
+                ) {
+                    overlay.show(st.contactName ?: st.number.ifBlank { "Số không xác định" }, if (st.contactName != null) st.number else "")
+                }
             }
         }
     }
@@ -74,30 +81,76 @@ class CallService : InCallService() {
         }
     }
 
+    private var lastNotifKey = ""
+
+    private val callCb = object : Call.Callback() {
+        override fun onStateChanged(call: Call, state: Int) { refreshNotification(call) }
+        override fun onDetailsChanged(call: Call, details: Call.Details) { refreshNotification(call) }
+    }
+
+    private fun callIntent() = Intent(this, InCallActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+    }
+
+    /** Số/trạng thái có thể đến muộn hơn onCallAdded, nên cập nhật lại thông báo khi đổi. */
+    private fun refreshNotification(call: Call) {
+        try {
+            val st = CallManager.getCallState(call)
+            if (st == Call.STATE_DISCONNECTED) return
+            val num = call.details?.handle?.schemeSpecificPart ?: ""
+            val key = "$st|$num"
+            if (key == lastNotifKey) return
+            lastNotifKey = key
+            showCallNotification(call, callIntent(), st == Call.STATE_RINGING)
+            if (st == Call.STATE_RINGING) CallTrace.add(this, "Chuyển sang đổ chuông, đã cập nhật thông báo")
+        } catch (e: Exception) {
+            CallTrace.add(this, "Lỗi cập nhật thông báo: ${e.javaClass.simpleName}")
+        }
+    }
+
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
-        CallManager.setCall(call)
-
-        val intent = Intent(this, InCallActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-
-        // Luôn có thông báo để người dùng chạm vào mở màn hình cuộc gọi, kể cả cuộc gọi đi
-        // do app khác (ví dụ app giao hàng) bấm gọi và hệ thống chặn mở màn hình từ nền.
-        val ringing = CallManager.getCallState(call) == Call.STATE_RINGING
-        showCallNotification(call, intent, ringing)
         try {
-            startActivity(intent)
-        } catch (_: Exception) {
-            // Bị chặn mở từ nền: người dùng sẽ thấy thông báo full-screen / chạm vào thông báo
+            val st0 = CallManager.getCallState(call)
+            CallManager.setCall(call)
+            call.registerCallback(callCb)
+
+            val ringing = st0 == Call.STATE_RINGING
+            CallTrace.add(
+                this,
+                (if (ringing) "Cuộc gọi đến" else "Cuộc gọi (trạng thái $st0)") +
+                    ", thẻ nổi " + (if (Settings.canDrawOverlays(this)) "được phép" else "KHÔNG được phép")
+            )
+            // Luôn có thông báo để người dùng chạm vào mở màn hình cuộc gọi, kể cả cuộc gọi đi
+            // do app khác (ví dụ app giao hàng) bấm gọi và hệ thống chặn mở màn hình từ nền.
+            val num = call.details?.handle?.schemeSpecificPart ?: ""
+            lastNotifKey = "$st0|$num"
+            try {
+                showCallNotification(call, callIntent(), ringing)
+                CallTrace.add(this, "Đã đăng thông báo")
+            } catch (e: Exception) {
+                CallTrace.add(this, "Đăng thông báo lỗi: ${e.javaClass.simpleName}")
+            }
+            try {
+                startActivity(callIntent())
+                CallTrace.add(this, "Đã gửi lệnh mở màn hình cuộc gọi")
+            } catch (e: Exception) {
+                // Bị chặn mở từ nền: người dùng sẽ thấy thẻ nổi / thông báo full-screen
+                CallTrace.add(this, "Hệ thống chặn mở màn hình cuộc gọi (đã có thẻ nổi + thông báo)")
+            }
+        } catch (e: Exception) {
+            CallTrace.add(this, "Lỗi xử lý cuộc gọi đến: ${e.javaClass.simpleName} ${e.message ?: ""}")
         }
     }
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        try { call.unregisterCallback(callCb) } catch (_: Exception) {}
+        lastNotifKey = ""
         val nm = getSystemService(NotificationManager::class.java)
         nm.cancel(NOTIF_ID)
         CallManager.removeCall(call)
+        CallTrace.add(this, "Cuộc gọi kết thúc")
     }
 
     @Deprecated("Deprecated in Java")
@@ -108,7 +161,9 @@ class CallService : InCallService() {
 
     private fun showCallNotification(call: Call, fullScreenIntent: Intent, ringing: Boolean) {
         val number = call.details?.handle?.schemeSpecificPart ?: "Số không xác định"
-        val name = TelecomHelper.lookupContactName(this, number) ?: number
+        val name = try {
+            TelecomHelper.lookupContactName(this, number) ?: number
+        } catch (_: Exception) { number }
 
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -133,6 +188,7 @@ class CallService : InCallService() {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
         if (ringing) {
             val person = androidx.core.app.Person.Builder().setName(name).setImportant(true).build()
