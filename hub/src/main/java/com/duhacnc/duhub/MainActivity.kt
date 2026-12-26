@@ -58,7 +58,7 @@ data class HubApp(
     val letter: String
 )
 
-private val APPS = listOf(
+internal val APPS = listOf(
     HubApp("Du Call", "Ứng dụng gọi điện, ghi âm, 2 SIM", "com.duhacnc.ducall", "DuCall.apk", "C"),
     HubApp("Du Phone", "Bản sao của Du Call để phát triển dự án mới", "com.duhacnc.duphone", "DuPhone.apk", "P"),
     HubApp("Du Message", "Ứng dụng nhắn tin SMS, MMS, 2 SIM", "com.duhacnc.dumsg", "DuMessage.apk", "M"),
@@ -71,7 +71,7 @@ class AssetRef(val tag: String, val url: String)
 /** newestTag: bản phát hành mới nhất; assets: với mỗi tệp APK, bản phát hành mới nhất có chứa tệp đó. */
 class Release(val newestTag: String, val assets: Map<String, AssetRef>)
 
-private fun fetchLatest(): Release? {
+internal fun fetchLatest(): Release? {
     return try {
         val conn = URL(RELEASE_API).openConnection() as HttpURLConnection
         conn.setRequestProperty("User-Agent", "DuHub")
@@ -102,7 +102,7 @@ private fun fetchLatest(): Release? {
     }
 }
 
-private fun isInstalled(context: Context, pkg: String): Boolean = try {
+internal fun isInstalled(context: Context, pkg: String): Boolean = try {
     context.packageManager.getPackageInfo(pkg, 0)
     true
 } catch (_: PackageManager.NameNotFoundException) {
@@ -110,21 +110,25 @@ private fun isInstalled(context: Context, pkg: String): Boolean = try {
 }
 
 /** versionName dạng "ducall-25" / "ship-13" do CI gắn vào; bản cũ ("1.0.0") trả về null. */
-private fun installedTag(context: Context, pkg: String): String? = try {
+internal fun installedTag(context: Context, pkg: String): String? = try {
     val v = context.packageManager.getPackageInfo(pkg, 0).versionName
     if (v != null && Regex("^[a-z]+-\\d+$").matches(v)) v else null
 } catch (_: Exception) {
     null
 }
 
-private fun tagNum(tag: String?): Int = tag?.let { Regex("(\\d+)$").find(it)?.value?.toIntOrNull() } ?: 0
+internal fun tagNum(tag: String?): Int = tag?.let { Regex("(\\d+)$").find(it)?.value?.toIntOrNull() } ?: 0
 
-private fun prefs(context: Context) = context.getSharedPreferences("hub", Context.MODE_PRIVATE)
+internal fun prefs(context: Context) = context.getSharedPreferences("hub", Context.MODE_PRIVATE)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Background.requestOnce(this)
+        UpdateCheck.schedule(this)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { HubScreen() }
     }
 }

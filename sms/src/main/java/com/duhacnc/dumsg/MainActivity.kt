@@ -522,6 +522,22 @@ private fun ThreadListScreen(
         }
         base.sortedByDescending { it.threadId in pinnedSet }
     }
+    val backupOut = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val ok = try { ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(PrefsBackup.export(ctx).toByteArray()) }; true } catch (_: Exception) { false }
+            Toast.makeText(ctx, if (ok) "Đã sao lưu mẫu tin, ghim, chặn, hẹn giờ" else "Sao lưu thất bại", Toast.LENGTH_LONG).show()
+        }
+    }
+    val backupIn = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val ok = try { PrefsBackup.import(ctx, ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }) } catch (_: Exception) { false }
+            Toast.makeText(ctx, if (ok) "Đã khôi phục" else "File sao lưu không hợp lệ", Toast.LENGTH_LONG).show()
+        }
+    }
     if (showBulk) BulkSendDialog(SmsRepo.loadContacts(ctx)) { showBulk = false }
     if (showSched) ScheduledListDialog { showSched = false }
     val filtered = remember(folderThreads, query) {
@@ -598,6 +614,8 @@ private fun ThreadListScreen(
                 FilterChip(selected = folder == "blocked", onClick = { folder = "blocked" }, label = { Text("Đã chặn (${blockedIds.size})") })
                 AssistChip(onClick = { showSched = true }, label = { Text("Tin hẹn giờ") })
                 AssistChip(onClick = { showBulk = true }, label = { Text("Gửi hàng loạt") })
+                AssistChip(onClick = { backupOut.launch("du_message_sao_luu.json") }, label = { Text("Sao lưu") })
+                AssistChip(onClick = { backupIn.launch(arrayOf("application/json", "*/*")) }, label = { Text("Khôi phục") })
             }
 
             if (filtered.isEmpty()) {
