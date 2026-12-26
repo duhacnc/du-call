@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.activity.ComponentActivity
@@ -988,7 +989,20 @@ private fun ConversationScreen(
                     }
                 }
 
+                var showTemplates by remember { mutableStateOf(false) }
+                if (showTemplates) {
+                    TemplatesDialog(
+                        onPick = { picked -> text = if (text.isBlank()) picked else text + " " + picked; showTemplates = false },
+                        onDismiss = { showTemplates = false }
+                    )
+                }
                 Row(verticalAlignment = Alignment.Bottom) {
+                    IconButton(
+                        onClick = { showTemplates = true },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Mẫu tin soạn sẵn", tint = Green)
+                    }
                     IconButton(
                         onClick = { pickImages.launch("image/*") },
                         modifier = Modifier.size(48.dp)

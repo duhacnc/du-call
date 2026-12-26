@@ -161,22 +161,22 @@ private fun HubScreen() {
         onDispose { lifecycle.removeObserver(obs) }
     }
 
-    fun install(app: HubApp) {
-        val r = release ?: return
+    suspend fun installNow(app: HubApp): Boolean {
+        val r = release ?: return false
         val ref = r.assets[app.asset]
         val url = ref?.url
         if (ref == null || url == null) {
             Toast.makeText(context, "Bản phát hành này chưa có ${app.asset}", Toast.LENGTH_LONG).show()
-            return
+            return false
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
             Toast.makeText(context, "Hãy cho phép Du Hub cài ứng dụng, rồi bấm lại", Toast.LENGTH_LONG).show()
             context.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
             )
-            return
+            return false
         }
-        scope.launch {
+        run {
             val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
             val file = File(dir, "${app.asset.removeSuffix(".apk")}-${ref.tag}.apk")
             if (file.exists()) file.delete()
@@ -209,7 +209,7 @@ private fun HubScreen() {
             busy = busy - app.pkg
             if (!ok) {
                 Toast.makeText(context, "Tải thất bại, kiểm tra mạng", Toast.LENGTH_LONG).show()
-                return@launch
+                return false
             }
             prefs(context).edit().putString("tag_${app.pkg}", ref.tag).apply()
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
@@ -218,6 +218,34 @@ private fun HubScreen() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
+        }
+        return true
+    }
+
+    fun install(app: HubApp) {
+        scope.launch { installNow(app) }
+    }
+
+    fun isUpdatable(app: HubApp): Boolean {
+        val installed = isInstalled(context, app.pkg)
+        val savedTag = installedTag(context, app.pkg) ?: prefs(context).getString("tag_${app.pkg}", null)
+        val latest = release?.assets?.get(app.asset)?.tag
+        return installed && latest != null && tagNum(latest) > tagNum(savedTag)
+    }
+
+    var updatingAll by remember { mutableStateOf(false) }
+    fun updateAll() {
+        scope.launch {
+            updatingAll = true
+            // Du Hub tự cập nhật cuối cùng vì cài xong app sẽ bị đóng
+            val list = APPS.filter { isUpdatable(it) }.sortedBy { it.pkg == context.packageName }
+            for (app in list) {
+                val start = tick
+                if (!installNow(app)) break
+                var waited = 0
+                while (tick == start && waited < 240_000) { delay(500); waited += 500 }
+            }
+            updatingAll = false
         }
     }
 
@@ -241,6 +269,20 @@ private fun HubScreen() {
             }
             IconButton(onClick = { refresh() }) {
                 Icon(Icons.Default.Refresh, contentDescription = "Kiểm tra lại", tint = InkSoft)
+            }
+        }
+
+        @Suppress("UNUSED_VARIABLE") val tk = tick
+        val pendingCount = APPS.count { isUpdatable(it) }
+        if (pendingCount > 0) {
+            Button(
+                onClick = { updateAll() },
+                enabled = !updatingAll,
+                colors = ButtonDefaults.buttonColors(containerColor = Orange),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            ) {
+                Text(if (updatingAll) "Đang cập nhật lần lượt..." else "Cập nhật tất cả ($pendingCount app)")
             }
         }
 

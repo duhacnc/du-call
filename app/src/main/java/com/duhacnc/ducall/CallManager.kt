@@ -22,7 +22,13 @@ data class ActiveCallUiState(
     val recordingError: String? = null
 )
 
+data class EndedCall(val number: String, val name: String)
+
 object CallManager {
+    private val _endedCall = kotlinx.coroutines.flow.MutableStateFlow<EndedCall?>(null)
+    val endedCall: kotlinx.coroutines.flow.StateFlow<EndedCall?> = _endedCall
+    fun clearEnded() { _endedCall.value = null }
+
     private var currentCall: Call? = null
     var inCallService: CallService? = null
 
@@ -51,6 +57,10 @@ object CallManager {
 
     fun removeCall(call: Call) {
         if (currentCall == call) {
+            val last = _uiState.value
+            if (last.connectTimeMillis > 0L && last.number.isNotBlank()) {
+                _endedCall.value = EndedCall(last.number, last.contactName ?: "")
+            }
             inCallService?.let { CallRecorder.stopRecording(it) }
             call.unregisterCallback(callback)
             currentCall = null

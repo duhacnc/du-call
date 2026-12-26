@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         if (data != null && data.scheme == "tel") {
             initialDialNumber = data.schemeSpecificPart ?: ""
         }
+        intent?.getStringExtra("dial")?.takeIf { it.isNotBlank() }?.let { initialDialNumber = it }
     }
 }
 
@@ -266,6 +267,13 @@ fun OppoDialerScreen(
             pendingSimPickerNumber = number
         }
     }
+
+    val endedCall by CallManager.endedCall.collectAsState()
+    var noteTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    endedCall?.let { e ->
+        NoteDialog(e.number, e.name) { CallManager.clearEnded() }
+    }
+    noteTarget?.let { (n, nm) -> NoteDialog(n, nm) { noteTarget = null } }
 
     if (showContactSettings) {
         val sources = remember(showContactSettings) { ContactTools.availableSources(context) }
@@ -555,6 +563,48 @@ fun OppoDialerScreen(
                                             },
                                             colors = ButtonDefaults.buttonColors(containerColor = OppoGreen)
                                         ) { Text("Chi tiết") }
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            var tick by remember { mutableIntStateOf(0) }
+                            val rem = remember(tick) { CallNotes.reminders(context) }
+                            val nts = remember(tick) { CallNotes.notes(context).take(8) }
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    val textColor = if (settings.isDarkTheme) Color.White else OppoTextPrimary
+                                    Text("Ghi chú & nhắc gọi lại", fontWeight = FontWeight.Bold, color = textColor)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    if (rem.isEmpty() && nts.isEmpty()) {
+                                        Text(
+                                            "Chưa có. Sau mỗi cuộc gọi app sẽ hỏi ghi chú, hoặc giữ một dòng trong Gần đây / Danh bạ rồi chọn \"Ghi chú / nhắc gọi lại\".",
+                                            fontSize = 13.sp, color = OppoTextSecondary
+                                        )
+                                    }
+                                    rem.forEach { r ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "Nhắc ${CallNotes.fmt(r.at)}: ${r.name.ifBlank { r.number }}" + (if (r.text.isNotBlank()) " - ${r.text}" else ""),
+                                                fontSize = 13.sp, color = textColor, modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { CallNotes.deleteReminder(context, r.id); tick++ }) { Text("Xóa", color = Color(0xFFE5484D)) }
+                                        }
+                                    }
+                                    nts.forEach { n ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "${CallNotes.fmt(n.time)} ${n.name.ifBlank { n.number }}: ${n.text}",
+                                                fontSize = 13.sp, color = OppoTextSecondary, modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { CallNotes.deleteNote(context, n.id); tick++ }) { Text("Xóa", color = Color(0xFFE5484D)) }
+                                        }
                                     }
                                 }
                             }
@@ -957,6 +1007,10 @@ fun OppoDialerScreen(
                             menuLog = null
                             copyNumber(context, log.number)
                         }
+                        MenuRow(Icons.Default.Edit, "Ghi chú / nhắc gọi lại") {
+                            noteTarget = log.number to (log.displayName ?: "")
+                            menuLog = null
+                        }
                         MenuRow(Icons.Default.Sms, "Nhắn tin") {
                             menuLog = null
                             openSmsApp(context, log.number)
@@ -1229,6 +1283,8 @@ fun ContactRowItem(
 ) {
     val copyContext = androidx.compose.ui.platform.LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
+    var showNote by remember { mutableStateOf(false) }
+    if (showNote) NoteDialog(contact.number, contact.name) { showNote = false }
     if (showMenu) {
         AlertDialog(
             onDismissRequest = { showMenu = false },
@@ -1238,7 +1294,8 @@ fun ContactRowItem(
                     listOf(
                         "Sao chép số" to { copyNumber(copyContext, contact.number) },
                         "Sửa tên / số trong danh bạ" to { editContactById(copyContext, contact.id) },
-                        "Nhắn tin SMS" to { openSmsApp(copyContext, contact.number) }
+                        "Nhắn tin SMS" to { openSmsApp(copyContext, contact.number) },
+                        "Ghi chú / nhắc gọi lại" to { showNote = true }
                     ).forEach { (label, action) ->
                         Text(
                             label,
