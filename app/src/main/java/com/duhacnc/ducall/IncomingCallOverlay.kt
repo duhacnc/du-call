@@ -42,7 +42,7 @@ class IncomingCallOverlay(private val context: Context) {
         setOnClickListener { onClick() }
     }
 
-    fun show(title: String, subtitle: String) {
+    fun show(title: String, subtitle: String, onAnswer: (() -> Unit)? = null, onDecline: (() -> Unit)? = null) {
         val key = "$title|$subtitle"
         val r = root
         if (r != null && key == shownKey &&
@@ -81,9 +81,9 @@ class IncomingCallOverlay(private val context: Context) {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(12), 0, 0)
         }
-        row.addView(btn("Từ chối", Color.parseColor("#E5484D")) { CallManager.hangupOrReject() })
+        row.addView(btn("Từ chối", Color.parseColor("#E5484D")) { if (onDecline != null) onDecline() else CallManager.hangupOrReject() })
         row.addView(btn("Trả lời", Color.parseColor("#12B76A")) {
-            CallManager.answer()
+            if (onAnswer != null) onAnswer() else CallManager.answer()
             openCallScreen()
         })
         card.addView(row)

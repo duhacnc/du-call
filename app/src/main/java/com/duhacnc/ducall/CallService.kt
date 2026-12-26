@@ -29,8 +29,19 @@ class CallService : InCallService() {
     private var bubble: CallBubble? = null
     private var incomingOverlay: IncomingCallOverlay? = null
 
+    override fun onBind(intent: Intent?): android.os.IBinder? {
+        CallTrace.add(this, "Hệ thống kết nối dịch vụ cuộc gọi (bind)")
+        return super.onBind(intent)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        CallTrace.add(this, "Hệ thống ngắt dịch vụ cuộc gọi (unbind)")
+        return super.onUnbind(intent)
+    }
+
     override fun onCreate() {
         super.onCreate()
+        CallTrace.add(this, "Dịch vụ cuộc gọi khởi động")
         CallManager.inCallService = this
         createNotificationChannel()
 
@@ -123,6 +134,7 @@ class CallService : InCallService() {
             }
             CallManager.setCall(call)
             call.registerCallback(callCb)
+            RingFallback.hide(applicationContext)
 
             val ringing = st0 == Call.STATE_RINGING
             CallTrace.add(

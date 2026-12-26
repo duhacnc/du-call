@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <permission android:name="com.duhacnc.permission.PLACES" android:protectionLevel="signature" />
@@ -91,7 +93,34 @@
 
         <receiver
             android:name=".CallActionReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.duhacnc.ducall.ANSWER" />
+                <action android:name="com.duhacnc.ducall.DECLINE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name=".PhoneStateReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name=".FallbackActionReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.duhacnc.ducall.FB_ANSWER" />
+                <action android:name="com.duhacnc.ducall.FB_DECLINE" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Giu ung dung dien thoai san sang nhan cuoc goi den" />
+        </service>
 
         <service
             android:name=".CallService"

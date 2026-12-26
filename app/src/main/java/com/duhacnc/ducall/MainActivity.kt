@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         extractDialIntent(intent)
         Background.requestOnce(this)
+        KeepAliveService.start(this)
 
         setContent {
             MaterialTheme(
@@ -711,6 +712,11 @@ fun OppoDialerScreen(
                                         fontSize = 12.sp,
                                         color = OppoTextSecondary
                                     )
+                                    var keepOn by remember { mutableStateOf(KeepAliveService.enabled(context)) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Giữ app luôn sẵn sàng (hiện 1 thông báo nhỏ, giúp cuộc gọi đến không bị ẩn)", fontSize = 12.sp, color = textColor, modifier = Modifier.weight(1f))
+                                        Switch(checked = keepOn, onCheckedChange = { keepOn = it; KeepAliveService.setEnabled(context, it) })
+                                    }
                                     val trace = remember { CallTrace.read(context) }
                                     if (trace.isNotBlank()) {
                                         Spacer(modifier = Modifier.height(8.dp))

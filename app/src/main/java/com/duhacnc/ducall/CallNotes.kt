@@ -151,6 +151,7 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             CallNotes.rescheduleAll(context)
+            KeepAliveService.start(context)
             return
         }
         val id = intent.getLongExtra("id", 0L)
