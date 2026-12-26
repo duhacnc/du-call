@@ -714,8 +714,23 @@ fun OppoDialerScreen(
                                     )
                                     var keepOn by remember { mutableStateOf(KeepAliveService.enabled(context)) }
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                        Text("Giữ app luôn sẵn sàng (hiện 1 thông báo nhỏ, giúp cuộc gọi đến không bị ẩn)", fontSize = 12.sp, color = textColor, modifier = Modifier.weight(1f))
+                                        Text("Giữ app luôn sẵn sàng (giúp cuộc gọi đến không bị ẩn)", fontSize = 12.sp, color = textColor, modifier = Modifier.weight(1f))
                                         Switch(checked = keepOn, onCheckedChange = { keepOn = it; KeepAliveService.setEnabled(context, it) })
+                                    }
+                                    if (keepOn) {
+                                        TextButton(onClick = {
+                                            try {
+                                                context.startActivity(
+                                                    Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                                        .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, KeepAliveService.CHANNEL)
+                                                )
+                                            } catch (_: Exception) { }
+                                        }) { Text("Ẩn thông báo này khỏi bảng thông báo", color = OppoGreen) }
+                                        Text(
+                                            "Trong màn hình mở ra, tắt \"Cho phép thông báo\" của mục này: thông báo biến mất, app vẫn chạy ngầm bình thường. Cuộc gọi đến vẫn hiện như cũ.",
+                                            fontSize = 11.sp, color = OppoTextSecondary
+                                        )
                                     }
                                     val trace = remember { CallTrace.read(context) }
                                     if (trace.isNotBlank()) {

@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 /** Giữ tiến trình app luôn "nóng" để hệ thống kết nối dịch vụ cuộc gọi ngay khi có cuộc gọi đến. */
 class KeepAliveService : Service() {
     companion object {
+        const val CHANNEL = "keepalive_min"
         private const val PREF = "keepalive"
         fun enabled(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean("on", true)
         fun setEnabled(ctx: Context, on: Boolean) {
@@ -31,15 +32,31 @@ class KeepAliveService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("keepalive") == null) {
-            nm.createNotificationChannel(NotificationChannel("keepalive", "Giữ Du Call sẵn sàng", NotificationManager.IMPORTANCE_MIN))
+        if (Build.VERSION.SDK_INT >= 26) {
+            try { nm.deleteNotificationChannel("keepalive") } catch (_: Exception) { }
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(CHANNEL, "Giữ Du Call sẵn sàng (có thể tắt hiển thị)", NotificationManager.IMPORTANCE_MIN).apply {
+                        setShowBadge(false)
+                        lockscreenVisibility = android.app.Notification.VISIBILITY_SECRET
+                    }
+                )
+            }
         }
-        val n = NotificationCompat.Builder(this, "keepalive")
+        // Người dùng vuốt xóa (Android 14 cho phép) thì tự đăng lại ngay.
+        val repost = android.app.PendingIntent.getService(
+            this, 3, Intent(this, KeepAliveService::class.java).setAction("repost"),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle("Du Call đang sẵn sàng nhận cuộc gọi")
+            .setContentTitle("Du Call")
             .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setOngoing(true)
+            .setShowWhen(false)
             .setSilent(true)
+            .setDeleteIntent(repost)
             .build()
         try {
             ServiceCompat.startForeground(
