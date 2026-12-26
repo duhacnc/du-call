@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
 import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -156,6 +157,8 @@ fun OppoDialerScreen(
     }
 
     var showContactSettings by remember { mutableStateOf(false) }
+    var extrasTick by remember { mutableIntStateOf(0) }
+    var contactFilter by remember { mutableStateOf("") }
     var contactSource by remember { mutableStateOf(ContactTools.savedSource(context)) }
     val scopeIO = rememberCoroutineScope()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -270,6 +273,8 @@ fun OppoDialerScreen(
 
     val endedCall by CallManager.endedCall.collectAsState()
     var noteTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var labelTarget by remember { mutableStateOf<String?>(null) }
+    labelTarget?.let { LabelDialog(it) { labelTarget = null; extrasTick++ } }
     endedCall?.let { e ->
         NoteDialog(e.number, e.name) { CallManager.clearEnded() }
     }
@@ -610,6 +615,53 @@ fun OppoDialerScreen(
                             }
                         }
                         item {
+                            var dlg by remember { mutableStateOf("") }
+                            val backupOut = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                                if (uri != null) scopeIO.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        try { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(PrefsBackup.export(context).toByteArray()) }; true } catch (_: Exception) { false }
+                                    }
+                                    Toast.makeText(context, if (ok) "Đã sao lưu dữ liệu app" else "Sao lưu thất bại", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            val backupIn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                                if (uri != null) scopeIO.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        try { PrefsBackup.import(context, context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }) } catch (_: Exception) { false }
+                                    }
+                                    Toast.makeText(context, if (ok) "Đã khôi phục. Mở lại app để áp dụng đầy đủ" else "File sao lưu không hợp lệ", Toast.LENGTH_LONG).show()
+                                    settingsState.value = SettingsManager.load(context)
+                                    extrasTick++
+                                }
+                            }
+                            when (dlg) {
+                                "stats" -> StatsDialog(callLogs) { dlg = "" }
+                                "dup" -> DuplicatesDialog(contacts, onMerged = { refreshAll() }) { dlg = "" }
+                                "block" -> BlockListDialog { dlg = "" }
+                            }
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    val textColor = if (settings.isDarkTheme) Color.White else OppoTextPrimary
+                                    Text("Công cụ", fontWeight = FontWeight.Bold, color = textColor)
+                                    listOf(
+                                        "Thống kê cuộc gọi" to { dlg = "stats" },
+                                        "Tìm và gộp liên hệ trùng" to { dlg = "dup" },
+                                        "Danh sách số bị chặn" to { dlg = "block" },
+                                        "Sao lưu dữ liệu app ra file" to { backupOut.launch("du_call_sao_luu.json") },
+                                        "Khôi phục dữ liệu app từ file" to { backupIn.launch(arrayOf("application/json", "*/*")) }
+                                    ).forEach { (label, act) ->
+                                        TextButton(onClick = act) { Text(label, color = OppoGreen) }
+                                    }
+                                }
+                            }
+                        }
+                        item {
                             Card(
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
@@ -934,10 +986,35 @@ fun OppoDialerScreen(
                             bottom = 16.dp
                         )
                     ) {
-                        items(filteredContacts, key = { "${it.id}_${it.number}" }) { contact ->
+                        item(key = "filter_chips") {
+                            @Suppress("UNUSED_VARIABLE") val et = extrasTick
+                            val groupNames = CallExtras.groupNames(context)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                (listOf("" to "Tất cả", "*fav" to "★ Yêu thích") + groupNames.map { it to it }).forEach { (key, label) ->
+                                    FilterChip(
+                                        selected = contactFilter == key,
+                                        onClick = { contactFilter = key },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                        }
+                        val shownContacts = run {
+                            @Suppress("UNUSED_VARIABLE") val et = extrasTick
+                            when (contactFilter) {
+                                "" -> filteredContacts
+                                "*fav" -> { val f = CallExtras.favorites(context); filteredContacts.filter { it.id in f } }
+                                else -> filteredContacts.filter { CallExtras.group(context, it.id) == contactFilter }
+                            }
+                        }
+                        items(shownContacts, key = { "${it.id}_${it.number}" }) { contact ->
                             ContactRowItem(
                                 contact = contact,
-                                onCallClick = { initiateCall(contact.number, null) }
+                                onCallClick = { initiateCall(contact.number, null) },
+                                onChanged = { extrasTick++ }
                             )
                         }
                     }
@@ -1009,6 +1086,18 @@ fun OppoDialerScreen(
                         }
                         MenuRow(Icons.Default.Edit, "Ghi chú / nhắc gọi lại") {
                             noteTarget = log.number to (log.displayName ?: "")
+                            menuLog = null
+                        }
+                        MenuRow(Icons.Default.Info, "Gắn nhãn số này") {
+                            labelTarget = log.number
+                            menuLog = null
+                        }
+                        MenuRow(
+                            Icons.Default.Call,
+                            if (CallExtras.isBlocked(context, log.number)) "Bỏ chặn số" else "Chặn số này"
+                        ) {
+                            val b = CallExtras.toggleBlock(context, log.number)
+                            Toast.makeText(context, if (b) "Đã chặn ${log.number}" else "Đã bỏ chặn", Toast.LENGTH_SHORT).show()
                             menuLog = null
                         }
                         MenuRow(Icons.Default.Sms, "Nhắn tin") {
@@ -1279,9 +1368,19 @@ fun CallLogRowItem(
 @OptIn(ExperimentalFoundationApi::class)
 fun ContactRowItem(
     contact: ContactItem,
-    onCallClick: () -> Unit
+    onCallClick: () -> Unit,
+    onChanged: () -> Unit = {}
 ) {
     val copyContext = androidx.compose.ui.platform.LocalContext.current
+    var rev by remember { mutableIntStateOf(0) }
+    @Suppress("UNUSED_VARIABLE") val revRead = rev
+    val isFav = CallExtras.favorites(copyContext).contains(contact.id)
+    val groupName = CallExtras.group(copyContext, contact.id)
+    val blockedNow = CallExtras.isBlocked(copyContext, contact.number)
+    var showGroup by remember { mutableStateOf(false) }
+    var showSpeed by remember { mutableStateOf(false) }
+    if (showGroup) GroupDialog(contact) { showGroup = false; rev++; onChanged() }
+    if (showSpeed) SpeedDialDialog(contact.number, contact.name) { showSpeed = false }
     var showMenu by remember { mutableStateOf(false) }
     var showNote by remember { mutableStateOf(false) }
     if (showNote) NoteDialog(contact.number, contact.name) { showNote = false }
@@ -1295,7 +1394,17 @@ fun ContactRowItem(
                         "Sao chép số" to { copyNumber(copyContext, contact.number) },
                         "Sửa tên / số trong danh bạ" to { editContactById(copyContext, contact.id) },
                         "Nhắn tin SMS" to { openSmsApp(copyContext, contact.number) },
-                        "Ghi chú / nhắc gọi lại" to { showNote = true }
+                        "Ghi chú / nhắc gọi lại" to { showNote = true },
+                        (if (isFav) "Bỏ yêu thích" else "Thêm vào yêu thích") to {
+                            CallExtras.toggleFav(copyContext, contact.id); rev++; onChanged()
+                        },
+                        "Đặt nhóm" to { showGroup = true },
+                        "Gán phím gọi nhanh" to { showSpeed = true },
+                        (if (blockedNow) "Bỏ chặn số" else "Chặn số này") to {
+                            val b = CallExtras.toggleBlock(copyContext, contact.number)
+                            Toast.makeText(copyContext, if (b) "Đã chặn ${contact.number}" else "Đã bỏ chặn", Toast.LENGTH_SHORT).show()
+                            rev++; onChanged()
+                        }
                     ).forEach { (label, action) ->
                         Text(
                             label,
@@ -1348,7 +1457,7 @@ fun ContactRowItem(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = contact.name,
+                    text = (if (isFav) "★ " else "") + contact.name,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1357,7 +1466,7 @@ fun ContactRowItem(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = contact.number,
+                    text = contact.number + (if (groupName != null) " · $groupName" else "") + (if (blockedNow) " · Đã chặn" else ""),
                     fontSize = 13.sp,
                     color = OppoTextSecondary
                 )
@@ -1496,7 +1605,13 @@ fun OppoDialpad(
                                 .padding(horizontal = 6.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(OppoBg)
-                                .clickable { onDigitClick(digit) },
+                                .combinedClickable(
+                                    onClick = { onDigitClick(digit) },
+                                    onLongClick = {
+                                        val sp = if (number.isEmpty()) CallExtras.speedDial(padCtx, digit) else null
+                                        if (sp != null) TelecomHelper.placeCall(padCtx, sp, null)
+                                    }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1908,6 +2023,8 @@ fun UnknownNumberActions(
         Column(modifier = Modifier.padding(14.dp)) {
             Text("Số chưa có trong danh bạ", fontSize = 13.sp, color = OppoTextSecondary)
             Text(number, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = OppoTextPrimary)
+            val lbl = CallExtras.numberLabel(androidx.compose.ui.platform.LocalContext.current, number)
+            if (lbl != null) Text("Nhãn: $lbl", fontSize = 13.sp, color = Color(0xFFE65100), fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -49,6 +49,35 @@ object ContactTools {
         return out.toList()
     }
 
+    /** Gộp nhiều liên hệ thành một (giống chức năng "Liên kết" của danh bạ hệ thống). */
+    fun mergeContacts(context: Context, contactIds: List<Long>): Boolean {
+        if (contactIds.size < 2) return false
+        return try {
+            val raws = ArrayList<Long>()
+            context.contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                arrayOf(ContactsContract.RawContacts._ID),
+                "${ContactsContract.RawContacts.CONTACT_ID} IN (${contactIds.joinToString(",")})",
+                null, null
+            )?.use { c -> while (c.moveToNext()) raws.add(c.getLong(0)) }
+            if (raws.size < 2) return false
+            val ops = ArrayList<ContentProviderOperation>()
+            for (i in 1 until raws.size) {
+                ops.add(
+                    ContentProviderOperation.newUpdate(ContactsContract.AggregationExceptions.CONTENT_URI)
+                        .withValue(ContactsContract.AggregationExceptions.TYPE, ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER)
+                        .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, raws[0])
+                        .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID2, raws[i])
+                        .build()
+                )
+            }
+            context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun contactCount(contacts: List<ContactItem>): Int = contacts.map { it.id }.distinct().size
 
     // ---------- Xuất ----------

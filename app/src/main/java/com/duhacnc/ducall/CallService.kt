@@ -76,6 +76,14 @@ class CallService : InCallService() {
 
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
+        // Số bị chặn: từ chối ngay, không đổ chuông.
+        if (CallManager.getCallState(call) == Call.STATE_RINGING) {
+            val num = call.details?.handle?.schemeSpecificPart ?: ""
+            if (CallExtras.isBlocked(this, num)) {
+                try { call.reject(false, null) } catch (_: Exception) {}
+                return
+            }
+        }
         CallManager.setCall(call)
 
         val intent = Intent(this, InCallActivity::class.java).apply {
@@ -108,7 +116,8 @@ class CallService : InCallService() {
 
     private fun showCallNotification(call: Call, fullScreenIntent: Intent, ringing: Boolean) {
         val number = call.details?.handle?.schemeSpecificPart ?: "Số không xác định"
-        val name = TelecomHelper.lookupContactName(this, number) ?: number
+        val name = TelecomHelper.lookupContactName(this, number)
+            ?: CallExtras.numberLabel(this, number)?.let { "$it · $number" } ?: number
 
         val pendingIntent = PendingIntent.getActivity(
             this,
