@@ -5,9 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 
-/** Đọc vị trí + ảnh nhà khách từ Du Call / Du Phone (nếu đã cài) qua PlaceProvider. */
+/** Đọc vị trí + ảnh nhà khách từ Du Call (nếu đã cài) qua PlaceProvider. */
 object PlaceClient {
-    private val AUTHORITIES = listOf("com.duhacnc.ducall.places", "com.duhacnc.duphone.places")
+    private val AUTHORITIES = listOf("com.duhacnc.ducall.places")
 
     class Found(val authority: String, val place: Place)
 

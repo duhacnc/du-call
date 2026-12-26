@@ -116,11 +116,18 @@ fun OppoDialerScreen(
     val settingsState = remember { mutableStateOf(SettingsManager.load(context)) }
     val settings = settingsState.value
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Gần đây, 1 = Danh bạ, 2 = Cài đặt
+    var selectedTab by remember { mutableIntStateOf(UiMem.tab) } // 0 = Gần đây, 1 = Danh bạ, 2 = Cài đặt
+    SideEffect { UiMem.tab = selectedTab }
+    val contactsListState = androidx.compose.foundation.lazy.rememberLazyListState(UiMem.contactIndex, UiMem.contactOffset)
+    LaunchedEffect(contactsListState) {
+        androidx.compose.runtime.snapshotFlow { contactsListState.firstVisibleItemIndex to contactsListState.firstVisibleItemScrollOffset }
+            .collect { (i, o) -> UiMem.contactIndex = i; UiMem.contactOffset = o }
+    }
     var showDialpad by remember { mutableStateOf(settings.autoOpenDialpad) }
     var dialedNumber by remember { mutableStateOf("") }
     var dialCursor by remember { mutableIntStateOf(0) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf(UiMem.search) }
+    SideEffect { UiMem.search = searchQuery }
 
     var isDefault by remember { mutableStateOf(TelecomHelper.isDefaultDialer(context)) }
     var simList by remember { mutableStateOf<List<SimInfo>>(emptyList()) }
@@ -134,6 +141,8 @@ fun OppoDialerScreen(
 
     // Menu giữ lâu, màn hình chi tiết và hộp thoại sửa tên cho một cuộc gọi
     var menuLog by remember { mutableStateOf<CallLogItem?>(null) }
+    var placeTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    placeTarget?.let { (n, nm) -> PlaceDialog(n, nm) { placeTarget = null } }
     var detailLog by remember { mutableStateOf<CallLogItem?>(null) }
     var editLog by remember { mutableStateOf<CallLogItem?>(null) }
     var historyForDetail by remember { mutableStateOf<List<CallLogItem>>(emptyList()) }
@@ -158,7 +167,8 @@ fun OppoDialerScreen(
 
     var showContactSettings by remember { mutableStateOf(false) }
     var extrasTick by remember { mutableIntStateOf(0) }
-    var contactFilter by remember { mutableStateOf("") }
+    var contactFilter by remember { mutableStateOf(UiMem.filter) }
+    SideEffect { UiMem.filter = contactFilter }
     var contactSource by remember { mutableStateOf(ContactTools.savedSource(context)) }
     val scopeIO = rememberCoroutineScope()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -986,6 +996,7 @@ fun OppoDialerScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = contactsListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 12.dp,
@@ -1093,6 +1104,13 @@ fun OppoDialerScreen(
                         }
                         MenuRow(Icons.Default.Edit, "Ghi chú / nhắc gọi lại") {
                             noteTarget = log.number to (log.displayName ?: "")
+                            menuLog = null
+                        }
+                        MenuRow(
+                            Icons.Default.Place,
+                            if (PlaceStore.has(context, log.number)) "📍 Nhà khách: xem / sửa vị trí & ảnh" else "📍 Thêm vị trí & ảnh nhà khách"
+                        ) {
+                            placeTarget = log.number to (log.displayName ?: "")
                             menuLog = null
                         }
                         MenuRow(Icons.Default.Info, "Gắn nhãn số này") {
@@ -2166,3 +2184,13 @@ class ContactIdx(
     val canon: String,
     val digits: String
 )
+
+
+/** Giữ trạng thái giao diện (tab, ô tìm kiếm, vị trí cuộn danh bạ) khi quay lại màn hình. */
+object UiMem {
+    var tab = 0
+    var search = ""
+    var filter = ""
+    var contactIndex = 0
+    var contactOffset = 0
+}
