@@ -17,6 +17,11 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Telephony
 import android.widget.Toast
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
@@ -434,6 +439,21 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
                         menuThread = null
                         editContact(context, t.address)
                     }
+                    MenuRow(
+                        Icons.Default.Edit,
+                        if (t.threadId in MsgExtras.pinned(context)) "Bỏ ghim" else "Ghim lên đầu"
+                    ) {
+                        menuThread = null
+                        MsgExtras.togglePin(context, t.threadId)
+                    }
+                    MenuRow(
+                        Icons.Default.Delete,
+                        if (MsgExtras.isBlocked(context, t.address)) "Bỏ chặn người gửi" else "Chặn người gửi"
+                    ) {
+                        menuThread = null
+                        val b = MsgExtras.toggleBlock(context, t.address)
+                        Toast.makeText(context, if (b) "Đã chặn ${t.address}, tin mới sẽ không báo" else "Đã bỏ chặn", Toast.LENGTH_SHORT).show()
+                    }
                     MenuRow(Icons.Default.Delete, "Xóa cuộc trò chuyện") {
                         menuThread = null
                         deleteThread = t
@@ -485,13 +505,32 @@ private fun ThreadListScreen(
     onLongPress: (ThreadItem) -> Unit,
     onNew: () -> Unit
 ) {
-    val filtered = remember(threads, query) {
+    val ctx = LocalContext.current
+    var folder by remember { mutableStateOf("all") }
+    var showBulk by remember { mutableStateOf(false) }
+    var showSched by remember { mutableStateOf(false) }
+    val rev = MsgExtras.rev
+    val pinnedSet = remember(rev) { MsgExtras.pinned(ctx) }
+    val blockedSet = remember(rev) { MsgExtras.blocked(ctx) }
+    val spamIds = remember(threads, rev) { threads.filter { MsgExtras.isSpam(it) && !MsgExtras.isBlocked(ctx, it.address) }.map { it.threadId }.toSet() }
+    val blockedIds = remember(threads, rev) { threads.filter { MsgExtras.isBlocked(ctx, it.address) }.map { it.threadId }.toSet() }
+    val folderThreads = remember(threads, folder, rev) {
+        val base = when (folder) {
+            "spam" -> threads.filter { it.threadId in spamIds }
+            "blocked" -> threads.filter { it.threadId in blockedIds }
+            else -> threads.filter { it.threadId !in spamIds && it.threadId !in blockedIds }
+        }
+        base.sortedByDescending { it.threadId in pinnedSet }
+    }
+    if (showBulk) BulkSendDialog(SmsRepo.loadContacts(ctx)) { showBulk = false }
+    if (showSched) ScheduledListDialog { showSched = false }
+    val filtered = remember(folderThreads, query) {
         val q = query.trim()
-        if (q.isEmpty()) threads
+        if (q.isEmpty()) folderThreads
         else {
             val folded = SmsRepo.foldVietnamese(q)
             val digits = SmsRepo.normalizeNumber(q)
-            threads.filter {
+            folderThreads.filter {
                 SmsRepo.foldVietnamese(it.name ?: "").contains(folded) ||
                     SmsRepo.foldVietnamese(it.snippet).contains(folded) ||
                     (digits.isNotEmpty() && SmsRepo.normalizeNumber(it.address).contains(digits))
@@ -550,6 +589,17 @@ private fun ThreadListScreen(
                 }
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(selected = folder == "all", onClick = { folder = "all" }, label = { Text("Tất cả") })
+                FilterChip(selected = folder == "spam", onClick = { folder = "spam" }, label = { Text("Tin rác (${spamIds.size})") })
+                FilterChip(selected = folder == "blocked", onClick = { folder = "blocked" }, label = { Text("Đã chặn (${blockedIds.size})") })
+                AssistChip(onClick = { showSched = true }, label = { Text("Tin hẹn giờ") })
+                AssistChip(onClick = { showBulk = true }, label = { Text("Gửi hàng loạt") })
+            }
+
             if (filtered.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -567,7 +617,7 @@ private fun ThreadListScreen(
                 ) {
                     items(filtered, key = { it.threadId }) { t ->
                         ThreadRow(
-                            item = t,
+                            item = if (t.threadId in pinnedSet) t.copy(name = "📌 " + (t.name ?: t.address)) else t,
                             onClick = { onOpen(t) },
                             onLongClick = { onLongPress(t) }
                         )
@@ -996,6 +1046,18 @@ private fun ConversationScreen(
                         onDismiss = { showTemplates = false }
                     )
                 }
+                var showSchedule by remember { mutableStateOf(false) }
+                if (showSchedule) {
+                    ScheduleDialog(
+                        onPick = { at ->
+                            MsgExtras.schedule(context, target.address, text.trim(), at, if (sims.isNotEmpty()) selectedSubId else -1)
+                            Toast.makeText(context, "Sẽ gửi lúc ${MsgExtras.fmt(at)}", Toast.LENGTH_SHORT).show()
+                            text = ""
+                            showSchedule = false
+                        },
+                        onDismiss = { showSchedule = false }
+                    )
+                }
                 Row(verticalAlignment = Alignment.Bottom) {
                     IconButton(
                         onClick = { showTemplates = true },
@@ -1017,7 +1079,13 @@ private fun ConversationScreen(
                         shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.size(8.dp))
+                    IconButton(
+                        onClick = { if (text.isNotBlank() && attachments.isEmpty()) showSchedule = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(Icons.Default.Schedule, contentDescription = "Hẹn giờ gửi", tint = Green)
+                    }
+                    Spacer(modifier = Modifier.size(4.dp))
                     val canSend = (text.isNotBlank() || attachments.isNotEmpty()) && !sending
                     IconButton(
                         onClick = { doSend() },

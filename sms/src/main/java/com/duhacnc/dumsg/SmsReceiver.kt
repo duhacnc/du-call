@@ -24,6 +24,7 @@ class SmsReceiver : BroadcastReceiver() {
         // Đang xem đúng cuộc trò chuyện này thì không cần báo và đánh dấu đã đọc luôn
         val knownThread = SmsRepo.getThreadId(context, address)
         val viewing = knownThread > 0L && AppState.openThreadId == knownThread
+        val blockedSender = MsgExtras.isBlocked(context, address)
 
         val threadId = SmsRepo.insertIncoming(
             context = context,
@@ -31,9 +32,9 @@ class SmsReceiver : BroadcastReceiver() {
             body = body,
             dateSent = first.timestampMillis,
             subId = subId,
-            read = viewing
+            read = viewing || blockedSender
         )
-        if (!viewing) {
+        if (!viewing && !blockedSender) {
             val name = SmsRepo.lookupName(context, address)
             Notifier.showIncoming(context, address, name, body, if (threadId > 0L) threadId else knownThread)
         }
