@@ -421,8 +421,7 @@ fun DuMessageApp(target: LaunchTarget?, onTargetConsumed: () -> Unit) {
                 Text(
                     t.name ?: t.address,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 10
                 )
             },
             text = {
@@ -703,10 +702,10 @@ private fun ThreadRow(item: ThreadItem, onClick: () -> Unit, onLongClick: () -> 
                 Text(
                     title,
                     fontSize = 16.sp,
+                    lineHeight = 21.sp,
                     fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
                     color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 10
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -868,11 +867,11 @@ private fun ConversationScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         title,
-                        fontSize = 17.sp,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 4
                     )
                     if (name != null) {
                         Text(target.address, fontSize = 12.sp, color = TextSecondary, maxLines = 1)
@@ -1472,10 +1471,10 @@ private fun NewMessageScreen(
                             Text(
                                 c.name,
                                 fontSize = 16.sp,
+                                lineHeight = 21.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = 10
                             )
                             Text(c.number, fontSize = 13.sp, color = TextSecondary)
                         }

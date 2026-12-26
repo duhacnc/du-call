@@ -21,6 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Khoa ky rieng (dung secret KEYSTORE_BASE64 neu da dat)
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > debug.keystore; echo "Dung khoa ky rieng"; else echo "CHUA dat secret, dung khoa cu trong kho"; fi
+
       - uses: actions/setup-java@v4
         with:
           java-version: '17'

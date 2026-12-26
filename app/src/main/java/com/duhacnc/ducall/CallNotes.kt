@@ -172,7 +172,7 @@ fun NoteDialog(number: String, name: String, onDismiss: () -> Unit) {
     val options = listOf("Không nhắc", "Sau 15 phút", "Sau 1 giờ", "Sau 3 giờ", "9h sáng mai")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ghi chú: " + name.ifBlank { number }, maxLines = 2) },
+        title = { Text("Ghi chú: " + name.ifBlank { number }, maxLines = 10) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (old.isNotEmpty()) {

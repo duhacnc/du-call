@@ -223,19 +223,32 @@ fun StatsDialog(logs: List<CallLogItem>, onDone: () -> Unit) {
 fun DuplicatesDialog(contacts: List<ContactItem>, onMerged: () -> Unit, onDone: () -> Unit) {
     val c = androidx.compose.ui.platform.LocalContext.current
     val groups = remember(contacts) { findDuplicates(contacts) }
+    var confirm by remember { mutableStateOf<List<ContactItem>?>(null) }
+    confirm?.let { g ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Xác nhận gộp") },
+            text = { Text("Gộp ${g.size} liên hệ dùng chung số này thành một:\n\n" + g.joinToString("\n") { "• ${it.name}" } + "\n\nTên và số sẽ được giữ lại đủ. Làm vậy hệ thống danh bạ sẽ liên kết các liên hệ này.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = ContactTools.mergeContacts(c, g.map { it.id }.distinct())
+                    android.widget.Toast.makeText(c, if (ok) "Đã gộp" else "Gộp thất bại", android.widget.Toast.LENGTH_SHORT).show()
+                    confirm = null
+                    onMerged()
+                }) { Text("Gộp") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Hủy") } }
+        )
+    }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Liên hệ trùng") },
+        title = { Text("Liên hệ trùng số") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                if (groups.isEmpty()) Text("Không có liên hệ nào trùng số hoặc trùng tên.")
+                if (groups.isEmpty()) Text("Không có liên hệ nào trùng số.")
                 groups.forEach { g ->
                     Text(g.joinToString("\n") { "${it.name} · ${it.number}" }, fontSize = 13.sp)
-                    TextButton(onClick = {
-                        val ok = ContactTools.mergeContacts(c, g.map { it.id }.distinct())
-                        android.widget.Toast.makeText(c, if (ok) "Đã gộp" else "Gộp thất bại", android.widget.Toast.LENGTH_SHORT).show()
-                        onMerged()
-                    }) { Text("Gộp nhóm này", color = Color(0xFF07C160)) }
+                    TextButton(onClick = { confirm = g }) { Text("Gộp nhóm này", color = Color(0xFF07C160)) }
                     HorizontalDivider()
                 }
             }
@@ -245,14 +258,12 @@ fun DuplicatesDialog(contacts: List<ContactItem>, onMerged: () -> Unit, onDone: 
 }
 
 fun findDuplicates(contacts: List<ContactItem>): List<List<ContactItem>> {
-    val byKey = HashMap<String, MutableList<ContactItem>>()
-    for (c in contacts) {
-        byKey.getOrPut("n:" + canonicalPhone(c.number)) { mutableListOf() }.add(c)
-        byKey.getOrPut("a:" + c.name.trim().lowercase()) { mutableListOf() }.add(c)
-    }
+    // Chỉ gộp khi trùng SỐ ĐIỆN THOẠI, tránh gộp nhầm hai người cùng tên.
+    val byNum = HashMap<String, MutableList<ContactItem>>()
+    for (c in contacts) byNum.getOrPut(canonicalPhone(c.number)) { mutableListOf() }.add(c)
     val seen = HashSet<Set<Long>>()
     val out = ArrayList<List<ContactItem>>()
-    for ((_, l) in byKey) {
+    for ((_, l) in byNum) {
         val ids = l.map { it.id }.toSet()
         if (ids.size > 1 && seen.add(ids)) out.add(l.distinctBy { it.id })
     }

@@ -276,7 +276,9 @@ fun OppoDialerScreen(
     var labelTarget by remember { mutableStateOf<String?>(null) }
     labelTarget?.let { LabelDialog(it) { labelTarget = null; extrasTick++ } }
     endedCall?.let { e ->
-        NoteDialog(e.number, e.name) { CallManager.clearEnded() }
+        // Bỏ qua nếu cuộc gọi đã kết thúc quá 30 phút
+        if (System.currentTimeMillis() - e.at > 30 * 60_000L) CallManager.clearEnded()
+        else NoteDialog(e.number, e.name) { CallManager.clearEnded() }
     }
     noteTarget?.let { (n, nm) -> NoteDialog(n, nm) { noteTarget = null } }
 
@@ -651,7 +653,7 @@ fun OppoDialerScreen(
                                     Text("Công cụ", fontWeight = FontWeight.Bold, color = textColor)
                                     listOf(
                                         "Thống kê cuộc gọi" to { dlg = "stats" },
-                                        "Tìm và gộp liên hệ trùng" to { dlg = "dup" },
+                                        "Tìm và gộp liên hệ trùng số" to { dlg = "dup" },
                                         "Danh sách số bị chặn" to { dlg = "block" },
                                         "Sao lưu dữ liệu app ra file" to { backupOut.launch("du_call_sao_luu.json") },
                                         "Khôi phục dữ liệu app từ file" to { backupIn.launch(arrayOf("application/json", "*/*")) }
@@ -1065,8 +1067,7 @@ fun OppoDialerScreen(
                 Text(
                     log.displayName ?: log.number.ifBlank { "Số ẩn" },
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 10
                 )
             },
             text = {
@@ -1387,7 +1388,7 @@ fun ContactRowItem(
     if (showMenu) {
         AlertDialog(
             onDismissRequest = { showMenu = false },
-            title = { Text(contact.name, fontWeight = FontWeight.Bold, maxLines = 2) },
+            title = { Text(contact.name, fontWeight = FontWeight.Bold, maxLines = 10) },
             text = {
                 Column {
                     listOf(
