@@ -16,7 +16,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Để gọi qua Du Call (cùng bộ ứng dụng) -->
+    <permission android:name="com.duhacnc.permission.PLACES" android:protectionLevel="signature" />
+    <uses-permission android:name="com.duhacnc.permission.PLACES" />
     <queries>
+        <provider android:authorities="com.duhacnc.ducall.places;com.duhacnc.duphone.places" />
         <package android:name="com.duhacnc.ducall" />
         <package android:name="com.android.phone" />
     </queries>

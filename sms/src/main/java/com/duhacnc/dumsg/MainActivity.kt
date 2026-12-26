@@ -21,6 +21,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.foundation.horizontalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -763,6 +765,20 @@ private fun ConversationScreen(
     val contactMap = remember(contacts) { SmsRepo.contactMap(contacts) }
     val name = remember(contactMap, target.address) { SmsRepo.nameFor(contactMap, target.address) }
     val title = name ?: target.address
+    val placeFound = remember(target.address) { PlaceClient.get(context, target.address) }
+    var showPlace by remember { mutableStateOf(false) }
+    if (showPlace && placeFound != null) {
+        AlertDialog(
+            onDismissRequest = { showPlace = false },
+            title = { Text("📍 Nhà khách", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    PlacePanel(placeFound.place, { PlaceClient.photo(context, placeFound.authority, it) }, Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPlace = false }) { Text("Đóng") } }
+        )
+    }
 
     var messages by remember(target.threadId) { mutableStateOf<List<SmsItem>>(emptyList()) }
     var text by remember(target.threadId) { mutableStateOf(target.prefill ?: "") }
@@ -875,6 +891,11 @@ private fun ConversationScreen(
                     )
                     if (name != null) {
                         Text(target.address, fontSize = 12.sp, color = TextSecondary, maxLines = 1)
+                    }
+                }
+                if (placeFound != null) {
+                    IconButton(onClick = { showPlace = true }) {
+                        Icon(Icons.Default.Place, contentDescription = "Vị trí và ảnh nhà khách", tint = Color(0xFFE5484D))
                     }
                 }
                 IconButton(onClick = { callViaDuCall(context, target.address) }) {

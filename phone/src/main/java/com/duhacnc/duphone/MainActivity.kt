@@ -1131,6 +1131,8 @@ fun ContactRowItem(
 ) {
     val copyContext = androidx.compose.ui.platform.LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
+    var showPlace by remember { mutableStateOf(false) }
+    if (showPlace) PlaceDialog(contact.number, contact.name) { showPlace = false }
     if (showMenu) {
         AlertDialog(
             onDismissRequest = { showMenu = false },
@@ -1140,7 +1142,8 @@ fun ContactRowItem(
                     listOf(
                         "Sao chép số" to { copyNumber(copyContext, contact.number) },
                         "Sửa tên / số trong danh bạ" to { editContactById(copyContext, contact.id) },
-                        "Nhắn tin SMS" to { openSmsApp(copyContext, contact.number) }
+                        "Nhắn tin SMS" to { openSmsApp(copyContext, contact.number) },
+                        (if (PlaceStore.has(copyContext, contact.number)) "📍 Nhà khách: xem / sửa vị trí & ảnh" else "📍 Thêm vị trí & ảnh nhà khách") to { showPlace = true }
                     ).forEach { (label, action) ->
                         Text(
                             label,
@@ -1745,6 +1748,8 @@ fun UnknownNumberActions(
     onSms: () -> Unit,
     onZalo: () -> Unit
 ) {
+    var showPlace by remember { mutableStateOf(false) }
+    if (showPlace) PlaceDialog(number, "") { showPlace = false }
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
@@ -1761,6 +1766,7 @@ fun UnknownNumberActions(
                 UnknownActionButton(Icons.Default.PersonAdd, "Lưu danh bạ", Modifier.weight(1f), onSave)
                 UnknownActionButton(Icons.Default.Sms, "Nhắn SMS", Modifier.weight(1f), onSms)
                 UnknownActionButton(Icons.Default.Chat, "Mở Zalo", Modifier.weight(1f), onZalo)
+                UnknownActionButton(Icons.Default.Place, "Vị trí/ảnh", Modifier.weight(1f)) { showPlace = true }
             }
         }
     }

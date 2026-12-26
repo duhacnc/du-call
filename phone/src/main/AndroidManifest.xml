@@ -20,6 +20,10 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <permission android:name="com.duhacnc.permission.PLACES" android:protectionLevel="signature" />
+    <uses-permission android:name="com.duhacnc.permission.PLACES" />
 
         <queries>
         <package android:name="com.zing.zalo" />
@@ -99,7 +103,13 @@
                 <action android:name="android.telecom.InCallService" />
             </intent-filter>
         </service>
-            <provider
+        <provider
+            android:name=".PlaceProvider"
+            android:authorities="com.duhacnc.duphone.places"
+            android:exported="true"
+            android:readPermission="com.duhacnc.permission.PLACES" />
+
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.update"
             android:exported="false"

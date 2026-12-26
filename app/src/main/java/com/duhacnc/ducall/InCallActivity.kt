@@ -101,6 +101,8 @@ fun InCallScreen(state: ActiveCallUiState) {
     }
 
     val ringing = state.state == Call.STATE_RINGING
+    val placeCtx = androidx.compose.ui.platform.LocalContext.current
+    val place = remember(state.number) { if (state.number.isBlank()) null else PlaceStore.get(placeCtx, state.number) }
     val statusText = when (state.state) {
         Call.STATE_RINGING -> "Cuộc gọi đến"
         Call.STATE_DIALING, Call.STATE_CONNECTING -> "Đang gọi..."
@@ -183,6 +185,15 @@ fun InCallScreen(state: ActiveCallUiState) {
                             }
                         }
                     }
+                }
+            } else if (place != null) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("📍 Nhà khách", fontSize = 13.sp, color = InkSoft)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    PlacePanel(place, { PlaceStore.loadPhoto(placeCtx, it) }, Modifier.fillMaxWidth())
                 }
             } else {
                 Box(
