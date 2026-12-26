@@ -14,6 +14,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Khoa ky rieng (secret KEYSTORE_BASE64)
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "Thieu secret KEYSTORE_BASE64"; exit 1; fi
+          echo "$KS" | base64 -d > debug.keystore
+          echo "Da nap khoa ky rieng"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
