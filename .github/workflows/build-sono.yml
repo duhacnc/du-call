@@ -1,0 +1,57 @@
+name: Build So Noi Shipper
+
+# Ky lai SoNoiShipper.apk (thu muc sono/) bang khoa chung cua cac app Du, roi phat hanh ban rieng.
+on:
+  push:
+    branches: [ 'ducall-*' ]
+    paths:
+      - 'sono/**'
+      - '.github/workflows/build-sono.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Khoa ky rieng (secret KEYSTORE_BASE64)
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "Thieu secret KEYSTORE_BASE64"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+
+      - name: Ky lai APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp sono/SoNoiShipper.apk in.apk
+          # bo chu ky cu
+          zip -q -d in.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
+          "$BT/zipalign" -p -f 4 in.apk aligned.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-pass pass:android \
+            --key-pass pass:android --ks-key-alias androiddebugkey \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out SoNoiShipper.apk aligned.apk
+          "$BT/apksigner" verify --print-certs -v SoNoiShipper.apk | head -12
+
+      - name: Phat hanh So Noi Shipper (ban rieng)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          NUM=$(( ${{ github.run_number }} + 100 ))
+          gh release create "sono-$NUM" SoNoiShipper.apk --title "So Noi Shipper #$NUM" \
+            --notes "So Noi Shipper - ky lai bang khoa chung, cap nhat doc lap." --target "$SHA"

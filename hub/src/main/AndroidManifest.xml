@@ -11,6 +11,8 @@
         <package android:name="com.duhacnc.ducall" />
         <package android:name="com.duhacnc.dumsg" />
         <package android:name="com.shiptonghop.app" />
+        <package android:name="com.sonoishipper.app" />
+        <package android:name="com.apkforge.nhanban" />
     </queries>
 
     <application
