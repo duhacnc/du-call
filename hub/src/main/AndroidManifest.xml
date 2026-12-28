@@ -16,6 +16,7 @@
         <package android:name="vn.lichviet.amduong" />
         <package android:name="com.duhacnc.duvideo" />
         <package android:name="com.duhacnc.dutv" />
+        <package android:name="sh.voicestudio.mobile" />
     </queries>
 
     <application
