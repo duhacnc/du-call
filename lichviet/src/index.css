@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --lv-canvas: #f9f6f0;
+  --lv-surface: #ffffff;
+  --lv-surface-subtle: #f1ece3;
+  --lv-border: #e5dec9;
+  --lv-ink: #1c1917;
+  --lv-muted: #6b6258;
+  --lv-vermilion: #b91c1c;
+  --lv-vermilion-soft: rgba(185, 28, 28, 0.09);
+  --lv-gold: #a16207;
+  --lv-gold-soft: rgba(161, 98, 7, 0.11);
+  --lv-jade: #15803d;
+  --lv-jade-soft: rgba(21, 128, 61, 0.1);
+}
+
+.dark {
+  --lv-canvas: #141210;
+  --lv-surface: #1d1a17;
+  --lv-surface-subtle: #26221e;
+  --lv-border: #332d27;
+  --lv-ink: #f5f0e6;
+  --lv-muted: #a89f91;
+  --lv-vermilion: #e04f44;
+  --lv-vermilion-soft: rgba(224, 79, 68, 0.16);
+  --lv-gold: #e5b354;
+  --lv-gold-soft: rgba(229, 179, 84, 0.15);
+  --lv-jade: #4ade80;
+  --lv-jade-soft: rgba(74, 222, 128, 0.14);
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--lv-canvas);
+    color: var(--lv-ink);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--lv-vermilion);
+    outline-offset: 2px;
+  }
+}
+
+.lv-surface {
+  background-color: var(--lv-surface);
+  border-color: var(--lv-border);
+}
+
+.lv-subtle {
+  background-color: var(--lv-surface-subtle);
+  border-color: var(--lv-border);
+}
+
+.lv-muted {
+  color: var(--lv-muted);
+}
+
+.lv-vermilion {
+  color: var(--lv-vermilion);
+}
+
+.lv-gold {
+  color: var(--lv-gold);
+}
+
+.lv-jade {
+  color: var(--lv-jade);
+}
+
+@keyframes leafEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes blocTearNext {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-0.6deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes blocTearPrev {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) rotate(0.6deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+.lv-leaf-enter {
+  animation: leafEnter 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lv-bloc-next {
+  animation: blocTearNext 230ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lv-bloc-prev {
+  animation: blocTearPrev 230ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lv-bloc-perforation {
+  background-image: radial-gradient(circle, rgba(28, 25, 23, 0.28) 1.5px, transparent 1.7px);
+  background-size: 12px 6px;
+  background-position: center;
+  background-repeat: repeat-x;
+}
+
+.dark .lv-bloc-perforation {
+  background-image: radial-gradient(circle, rgba(245, 240, 230, 0.25) 1.5px, transparent 1.7px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-leaf-enter,
+  .lv-bloc-next,
+  .lv-bloc-prev {
+    animation: none;
+  }
+}
+

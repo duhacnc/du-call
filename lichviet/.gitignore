@@ -1,0 +1,5 @@
+node_modules
+dist
+android
+LichViet-*.apk
+.DS_Store

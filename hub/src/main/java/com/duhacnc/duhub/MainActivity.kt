@@ -64,7 +64,8 @@ internal val APPS = listOf(
     HubApp("Du Hub", "Cập nhật chính Du Hub", "com.duhacnc.duhub", "DuHub.apk", "H"),
     HubApp("Ship Tổng Hợp", "Sổ nợ, gom đơn, quay hàng hoàn, chốt COD cho shipper", "com.shiptonghop.app", "ShipTongHop.apk", "S"),
     HubApp("Sổ Nói Shipper", "Ghi chú giọng nói cho shipper", "com.sonoishipper.app", "SoNoiShipper.apk", "N"),
-    HubApp("Du UDkep", "Nhân bản app bằng hồ sơ công việc", "com.apkforge.nhanban", "DuUDkep.apk", "U")
+    HubApp("Du UDkep", "Nhân bản app bằng hồ sơ công việc", "com.apkforge.nhanban", "DuUDkep.apk", "U"),
+    HubApp("Lịch Việt", "Lịch âm dương, vạn niên, ngày giỗ (dùng không cần mạng)", "vn.lichviet.amduong", "LichViet.apk", "L")
 )
 
 class AssetRef(val tag: String, val url: String)

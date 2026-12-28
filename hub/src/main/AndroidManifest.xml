@@ -13,6 +13,7 @@
         <package android:name="com.shiptonghop.app" />
         <package android:name="com.sonoishipper.app" />
         <package android:name="com.apkforge.nhanban" />
+        <package android:name="vn.lichviet.amduong" />
     </queries>
 
     <application
