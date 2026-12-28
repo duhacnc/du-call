@@ -29,8 +29,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - name: Khoa ky rieng (secret KEYSTORE_BASE64)
         working-directory: .
         env:
