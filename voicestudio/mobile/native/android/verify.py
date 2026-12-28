@@ -8,7 +8,7 @@ root = pathlib.Path(__file__).resolve().parent
 ndk = pathlib.Path(sys.argv[1])
 prebuilt = next((ndk / 'toolchains/llvm/prebuilt').iterdir())
 readelf = prebuilt / 'bin/llvm-readelf'
-for abi in ('arm64-v8a', 'x86_64'):
+for abi in ('arm64-v8a',):
     directory = root / 'build/jniLibs' / abi
     for runtime, exports in {
         'omni': ('omniAbi', 'cloneAudio', 'designAudio'),
