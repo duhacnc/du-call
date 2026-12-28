@@ -15,6 +15,7 @@
         <package android:name="com.apkforge.nhanban" />
         <package android:name="vn.lichviet.amduong" />
         <package android:name="com.duhacnc.duvideo" />
+        <package android:name="com.duhacnc.dutv" />
     </queries>
 
     <application

@@ -1,0 +1,12 @@
+{
+  "appId": "com.duhacnc.dutv",
+  "appName": "DuTv",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
