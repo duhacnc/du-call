@@ -231,6 +231,81 @@ private fun HubScreen() {
         scope.launch { installNow(app) }
     }
 
+    var shareApp by remember { mutableStateOf<HubApp?>(null) }
+
+    fun shareLink(app: HubApp) {
+        val ref = release?.assets?.get(app.asset)
+        if (ref == null) {
+            Toast.makeText(context, "Chưa tải được thông tin bản mới, bấm làm mới rồi thử lại", Toast.LENGTH_LONG).show()
+            return
+        }
+        val text = "${app.title} - ${app.description}\nTải APK: ${ref.url}\n(Android: cho phép cài từ nguồn ngoài khi được hỏi)"
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, app.title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(send, "Chia sẻ ${app.title}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    suspend fun shareFile(app: HubApp) {
+        val ref = release?.assets?.get(app.asset)
+        if (ref == null) {
+            Toast.makeText(context, "Chưa tải được thông tin bản mới, bấm làm mới rồi thử lại", Toast.LENGTH_LONG).show()
+            return
+        }
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
+        val file = File(dir, "${app.asset.removeSuffix(".apk")}-${ref.tag}.apk")
+        if (!file.exists() || file.length() < 1000) {
+            if (file.exists()) file.delete()
+            val dm = context.getSystemService(DownloadManager::class.java)
+            val id = dm.enqueue(
+                DownloadManager.Request(Uri.parse(ref.url))
+                    .setTitle("Đang tải ${app.title} để chia sẻ")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                    .setDestinationUri(Uri.fromFile(file))
+            )
+            busy = busy + (app.pkg to "Đang tải để chia sẻ...")
+            var ok = false
+            while (true) {
+                delay(600)
+                var status = -1
+                dm.query(DownloadManager.Query().setFilterById(id)).use {
+                    if (it.moveToFirst()) status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                }
+                if (status == DownloadManager.STATUS_SUCCESSFUL) { ok = true; break }
+                if (status == DownloadManager.STATUS_FAILED || status == -1) break
+            }
+            busy = busy - app.pkg
+            if (!ok) {
+                Toast.makeText(context, "Tải thất bại, kiểm tra mạng", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/vnd.android.package-archive"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, app.title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "Gửi file ${app.title}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    shareApp?.let { app ->
+        AlertDialog(
+            onDismissRequest = { shareApp = null },
+            title = { Text("Chia sẻ ${app.title}", fontWeight = FontWeight.Bold) },
+            text = { Text("Gửi link tải (nhẹ, người nhận cần có mạng) hoặc gửi trực tiếp file APK qua Zalo, Bluetooth, Messenger…") },
+            confirmButton = {
+                TextButton(onClick = { shareApp = null; scope.launch { shareFile(app) } }) { Text("Gửi file APK", color = Green) }
+            },
+            dismissButton = {
+                TextButton(onClick = { shareApp = null; shareLink(app) }) { Text("Gửi link tải", color = Green) }
+            }
+        )
+    }
+
     fun isUpdatable(app: HubApp): Boolean {
         val installed = isInstalled(context, app.pkg)
         val savedTag = installedTag(context, app.pkg) ?: prefs(context).getString("tag_${app.pkg}", null)
@@ -361,6 +436,10 @@ private fun HubScreen() {
                                     shape = RoundedCornerShape(20.dp)
                                 ) { Text("Cài lại", color = Green) }
                             }
+                            TextButton(
+                                onClick = { shareApp = app },
+                                enabled = progress == null
+                            ) { Text("Chia sẻ", color = Green) }
                             if (installed && app.pkg != context.packageName) {
                                 TextButton(onClick = {
                                     context.startActivity(
