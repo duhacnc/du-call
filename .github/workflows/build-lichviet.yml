@@ -46,7 +46,13 @@ jobs:
       - name: Tao du an Android + icon
         run: |
           npx cap add android
-          npx @capacitor/assets generate --android --iconBackgroundColor "#B91C1C" --splashBackgroundColor "#F9F6F0" || true
+          # Icon: dung thang anh icon-only.png cho moi do phan giai (khong dung may tao icon tu dong)
+          for d in android/app/src/main/res/mipmap-*; do
+            case "$d" in *anydpi*) rm -rf "$d"; continue;; esac
+            cp assets/icon-only.png "$d/ic_launcher.png"
+            cp assets/icon-only.png "$d/ic_launcher_round.png"
+            cp assets/icon-only.png "$d/ic_launcher_foreground.png"
+          done
           npx cap sync android
 
       - name: Build APK
