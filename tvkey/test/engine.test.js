@@ -26,5 +26,15 @@ eq(V.keep('test'), true, 'tiếng Anh');
 eq(V.keep('as'), false, 'á vẫn gõ được');
 eq(V.isAddress('www.'), true, 'địa chỉ web');
 eq(V.isAddress('Việt.'), false, 'câu thường');
+
+// Nhận biết âm tiết và đoán từ khi gõ sai
+eq(V.isSyllable('bạn') && V.isSyllable('chào') && V.isSyllable('người'), true, 'isSyllable đúng');
+eq(V.isSyllable('bqn') || V.isSyllable('zalo'), false, 'isSyllable sai');
+{
+  const known = t => ({ ban: 5, 'bạn': 9, 'chào': 9 })[t] || 0, o = { method: 'telex' };
+  eq(V.fixes('bqn', o, known)[0].text, 'ban', 'fixes phím lân cận');
+  eq(V.fixes('bnaj', o, known)[0].text, 'bạn', 'fixes đảo phím');
+  eq(V.fixes('x', o, known).length, 0, 'fixes từ quá ngắn');
+}
 console.log(`${n - bad}/${n} đạt`);
 process.exit(bad ? 1 : 0);

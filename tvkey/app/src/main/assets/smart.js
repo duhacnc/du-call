@@ -1,5 +1,5 @@
 // Gợi ý từ, tự sửa, vuốt để gõ, ảnh nền, dịch nhanh. Nạp sau look.js; cần HOST.before/replace/textToTranslate...
-for (const [k, v] of Object.entries({ suggest: true, autofix: false, swipe: true })) look[k] ??= v;
+for (const [k, v] of Object.entries({ suggest: true, autocorrect: true, swipe: true })) look[k] ??= v;
 const bare = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 // ---- Từ điển ----
@@ -43,7 +43,8 @@ function suggestions() {
   if (!found.length && !freq.has(w) && b.length > 2) found = [...freq.keys()].filter(x => oneEdit(bare(x), b));
   const exact = w === b ? found.filter(x => bare(x) === b) : [];
   if (!found.length && freq.has(w)) { appending = true; return rank(pairs.get(w)?.keys() || [], w).slice(0, 3); }
-  return [...rank(exact, prev), ...rank(found, prev).filter(x => !exact.includes(x))].slice(0, 3);
+  const fixes = look.autocorrect && !HOST.english() ? candidates(word).slice(0, 2).map(f => f.text) : []; // đáp án sửa lỗi lên đầu
+  return [...new Set([...fixes, ...rank(exact, prev), ...rank(found, prev).filter(x => !exact.includes(x))])].slice(0, 3);
 }
 const matchCase = (w, like) => like && like[0] !== like[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w;
 function choose(w) {
@@ -53,24 +54,51 @@ function choose(w) {
   learn(HOST.before().trimEnd());
   autoShift(); draw();
 }
-// Chỉ sửa khi từ không phải âm tiết tiếng Việt và chỉ có đúng một từ gần giống
-function autofix(word) {
+// ---- Tự sửa lỗi gõ ----
+// Tiếng Việt: từ đang gõ không phải âm tiết hợp lệ (vd "bqn", "chaoo") thì thử đảo, xóa, thêm, thay phím
+// lân cận trên chuỗi phím đã bấm; chỉ tự sửa khi có đúng một đáp án rõ ràng hơn hẳn.
+const known = t => freq.get(t) || 0;
+function candidates(word) {
   const w = word.toLowerCase();
-  if (w.length < 3 || freq.has(w) || Viet.keep(w) || /\d/.test(w) || /[^\x00-\x7f]/.test(w)) return null;
-  if (/^(ngh|ng|gh|gi|kh|nh|ph|th|tr|ch|qu|[bcdghklmnprstvx])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?$/.test(w)) return null;
-  const near = [...freq.keys()].filter(x => oneEdit(bare(x), w));
-  return near.length === 1 ? matchCase(near[0], word) : null;
+  if (w.length < 2 || w.length > 9 || /\d/.test(w) || HOST.secret() || Viet.keep(w)) return [];
+  if (freq.has(w) || Viet.isSyllable(w)) return [];
+  if (word === word.toUpperCase() && word.length > 1) return []; // viết tắt: COD, CCCD...
+  const typed = word === composed && raw ? raw : bare(w);
+  return Viet.fixes(typed, cfg, known).slice(0, 8);
 }
-
+// Tiếng Anh: một số lỗi gõ phổ biến
+const EN_FIX = Object.fromEntries(('teh the|adn and|taht that|waht what|wiht with|recieve receive|definately definitely|seperate separate|occured occurred|thier their|becuase because|beleive believe|freind friend|wich which|alot a lot|tommorow tomorrow|untill until|wierd weird|acheive achieve|adress address|begining beginning|calender calendar|commited committed|enviroment environment|existance existence|gaurd guard|goverment government|happend happened|knowlege knowledge|neccessary necessary|noticable noticeable|persistant persistent|posible possible|prefered preferred|publically publicly|realy really|succesful successful|suprise surprise|tomorow tomorrow|truely truly|usualy usually|wether whether|writting writing|dont don\'t|doesnt doesn\'t|cant can\'t|wont won\'t|didnt didn\'t|im I\'m|ive I\'ve|youre you\'re|thats that\'s|whats what\'s|isnt isn\'t|arent aren\'t|wasnt wasn\'t|couldnt couldn\'t|shouldnt shouldn\'t|wouldnt wouldn\'t').split('|').map(x => x.split(' ').length > 2 ? [x.split(' ')[0], x.split(' ').slice(1).join(' ')] : x.split(' ')));
+function bestFix(word) {
+  if (HOST.english()) { const f = EN_FIX[word.toLowerCase()]; return f ? matchCase(f, word) : null; }
+  const list = candidates(word);
+  if (!list.length) return null;
+  const [first, second] = list;
+  // chắc chắn khi: từ có trong từ điển và hơn hẳn đáp án kế tiếp, hoặc là đáp án duy nhất và chỉ lệch một phím
+  if (freq.has(first.text) && (!second || second.cost - first.cost >= 0.5)) return matchCase(first.text, word);
+  return list.length === 1 && first.cost <= 1 ? matchCase(first.text, word) : null;
+}
+let lastFix = null;
 const baseInsert = insert;
 insert = ch => {
+  lastFix = null;
   if (/^[\s.,?!;:]$/.test(ch) && !HOST.secret()) {
     const { word } = lastWords();
-    const fixed = look.autofix && !HOST.english() && word && autofix(word);
-    if (fixed) HOST.replace(word.length, fixed);
+    const fixed = look.autocorrect && word && bestFix(word);
+    if (fixed && fixed !== word) { HOST.replace(word.length, fixed); lastFix = { orig: word, fixed: fixed + ch }; }
     if (word && !HOST.english()) learn(HOST.before());
   }
   baseInsert(ch);
+};
+// Bấm xóa ngay sau khi vừa tự sửa thì trả lại chữ đã gõ và nhớ để không sửa từ đó nữa
+const baseErase = erase;
+erase = () => {
+  if (lastFix && HOST.before().endsWith(lastFix.fixed)) {
+    const { orig, fixed } = lastFix; lastFix = null;
+    HOST.replace(fixed.length, orig + fixed.slice(-1));
+    addWord(orig.toLowerCase(), null, 6); learned.push([orig.toLowerCase(), undefined]); save('learned', learned.slice(-1500));
+    return;
+  }
+  lastFix = null; baseErase();
 };
 
 // ---- Vuốt để gõ ----
@@ -168,7 +196,7 @@ PANELS.settings = () => {
   const pane = baseSettingsPanel();
   const toggle = (label, key) => el('div', { className: 'opt' }, el('span', { textContent: label }), el('div', {},
     ...[[true, 'Bật'], [false, 'Tắt']].map(([v, t]) => el('button', { textContent: t, className: look[key] === v ? 'on' : '', onclick: () => set(key, v) }))));
-  pane.append(toggle('Gợi ý từ', 'suggest'), toggle('Tự sửa lỗi', 'autofix'), toggle('Vuốt để gõ', 'swipe'),
+  pane.append(toggle('Gợi ý từ', 'suggest'), toggle('Tự sửa lỗi gõ', 'autocorrect'), toggle('Vuốt để gõ', 'swipe'),
     el('div', { className: 'opt' }, el('span', { textContent: 'Ảnh nền' }), el('div', {},
       el('button', { textContent: 'Chọn ảnh', onclick: () => HOST.pickImage(pickBackground) }),
       el('button', { textContent: 'Bỏ', onclick: () => { save('bg', ''); applyBackground(); } }))),

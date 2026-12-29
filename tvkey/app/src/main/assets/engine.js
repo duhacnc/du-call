@@ -194,6 +194,49 @@
     return before + space + piece;
   }
 
-  const api = { type, typeString, typeInside, keep, isAddress, spoken, join };
+  // Âm tiết tiếng Việt hoàn chỉnh (đủ dấu mũ/móc, dấu thanh hợp với âm cuối)
+  function isSyllable(word) {
+    const { plain, tone } = split(word);
+    if (!plain || !valid(plain)) return false;
+    const p = parts(plain);
+    if (!p.nucleus || !NUCLEI.includes(p.nucleus)) return false;
+    if (['c', 'ch', 'k', 'p', 't'].includes(p.coda) && tone && tone !== 1 && tone !== 5) return false;
+    return true;
+  }
+
+  // Bàn phím QWERTY: các phím lân cận, dùng để đoán gõ nhầm phím
+  const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  const NEAR = {};
+  ROWS.forEach((row, r) => [...row].forEach((c, i) => {
+    NEAR[c] = [row[i - 1], row[i + 1], ROWS[r - 1]?.[i], ROWS[r - 1]?.[i + 1], ROWS[r + 1]?.[i - 1], ROWS[r + 1]?.[i]].filter(Boolean);
+  }));
+
+  // Đoán từ đúng khi gõ sai: thử đảo/xóa/thêm/thay phím trên chuỗi phím đã bấm, giữ lại kết quả
+  // là âm tiết hợp lệ. known(text) trả về điểm >0 nếu từ có trong từ điển. Trả về mảng {text, cost} tăng dần.
+  function fixes(raw, opts, known) {
+    const r = raw.toLowerCase();
+    if (r.length < 2 || r.length > 9 || !/^[a-z0-9]+$/.test(r)) return [];
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz' + ((opts && opts.method) === 'vni' ? '0123456789' : '');
+    const out = new Map();
+    const add = (cand, cost) => {
+      const text = typeString(cand, opts);
+      if (!isSyllable(text)) return;
+      const w = known(text);
+      const total = cost - (w > 0 ? 2.2 + Math.min(1.5, Math.log10(1 + w) / 2) : 0);
+      if (!out.has(text) || out.get(text) > total) out.set(text, total);
+    };
+    for (let i = 0; i < r.length; i++) {
+      add(r.slice(0, i) + r.slice(i + 1), r[i] === r[i - 1] || r[i] === r[i + 1] ? 0.5 : 1.3);
+      if (i + 1 < r.length && r[i] !== r[i + 1]) add(r.slice(0, i) + r[i + 1] + r[i] + r.slice(i + 2), 1);
+      for (const c of alphabet) {
+        if (c === r[i]) continue;
+        add(r.slice(0, i) + c + r.slice(i + 1), (NEAR[r[i]] || []).includes(c) ? 1 : 2.6);
+      }
+    }
+    for (let i = 0; i <= r.length; i++) for (const c of alphabet) add(r.slice(0, i) + c + r.slice(i), 1.6);
+    return [...out].map(([text, cost]) => ({ text, cost })).sort((a, b) => a.cost - b.cost);
+  }
+
+  const api = { type, typeString, typeInside, keep, isAddress, spoken, join, isSyllable, fixes };
   if (typeof module !== 'undefined') module.exports = api; else root.Viet = api;
 })(this);

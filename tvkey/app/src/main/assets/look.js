@@ -92,7 +92,7 @@ draw = () => {
     onpointerdown: e => e.preventDefault(), onclick: () => { openPanel = openPanel === name ? null : name; clipsOpen = false; draw(); } });
   clip.classList.add('wide'); // to bằng nút mic cho dễ bấm
   clip.addEventListener('click', () => openPanel = null, true);
-  tools.replaceChildren(mic, globe, clip, button('emoji', 'smile', 'Biểu tượng cảm xúc'), button('edit', 'cursor', 'Sửa văn bản'),
+  tools.replaceChildren(mic, button('emoji', 'smile', 'Biểu tượng cảm xúc'), clip, globe, button('edit', 'cursor', 'Sửa văn bản'),
     button('settings', 'gear', 'Giao diện'), ...extra);
   if (openPanel) {
     const old = kb.querySelector('#pane'), top = old?.scrollTop;

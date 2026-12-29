@@ -21,7 +21,7 @@ const WORD = /[\p{L}\d]*$/u, REST = /^[\p{L}\d]*/u, LETTER = /[\p{L}\d]/u;
 
 let cfg = Object.assign({ method: 'telex', en: false }, load('ime_cfg', {}));
 let clips = load('ime_clips', []);
-let secret = false, listening = false, clipsOpen = false, sym = false;
+let secret = false, listening = false, clipsOpen = false, sym = 0; // sym: 0 chữ, 1..3 trang ký hiệu
 let shift = 0, lastShift = 0, lastSpace = 0, raw = '', composed = '';
 
 // ---- Gõ chữ ----
@@ -142,7 +142,8 @@ function draw() {
     el('button', { textContent: cfg.method === 'vni' ? 'VNI' : 'Telex', onclick: () => { cfg.method = cfg.method === 'vni' ? 'telex' : 'vni'; save('ime_cfg', cfg); draw(); } }),
     el('button', { textContent: '⌨', onclick: () => Android.picker() }));
   if (clipsOpen) return kb.replaceChildren(tools, clipPanel());
-  const rows = sym ? ['1234567890', '@#₫_&-+()', '*"\':;!?'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  const SYM = [['1234567890', '@#₫%&-+()/', '*"\':;!?'], ['~`|•√π÷×¶∆', '£€¥¢^°={}\\', '©®™[]<>'], ['«»‰±≠≈∞§†‡', '¡¿…·′″µ∑∏∫', '♥★☆→←↑_']];
+  const rows = sym ? SYM[sym - 1] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
   const key = (label, act, cls = '', hint) => {
     const b = el('button', { className: 'k ' + cls, textContent: label });
     if (hint) b.append(el('sup', { textContent: hint }));
@@ -157,17 +158,17 @@ function draw() {
     el('div', { className: 'kr' }, ...chars(0)),
     el('div', { className: 'kr' }, ...half(), ...chars(1), ...half()),
     el('div', { className: 'kr' },
-      sym ? key('=', () => insert('='), 'f') : key(shift === 2 ? '⇪' : '⇧', 'shift', shift ? 'f go' : 'f'),
+      sym ? key(sym + '/3', () => { sym = sym % 3 + 1; }, 'f') : key(shift === 2 ? '⇪' : '⇧', 'shift', shift ? 'f go' : 'f'),
       ...chars(2), key('⌫', 'erase', 'f')),
     el('div', { className: 'kr' },
-      key(sym ? 'ABC' : '?123', () => { sym = !sym; }, 'f'), key(',', () => insert(',')),
+      key(sym ? 'ABC' : '?123', () => { sym = sym ? 0 : 1; }, 'f'), key(',', () => insert(',')),
       key(cfg.en ? 'English' : 'Tiếng Việt', 'space', 'sp'), key('.', () => insert('.')),
       key('↵', () => { raw = composed = ''; Android.enter(); }, 'f go')));
 }
 
 let press = null;
 const stopPress = () => { if (!press) return; clearTimeout(press.hold); clearInterval(press.rep); press.key.classList.remove('down'); press = null; };
-const erase = () => { Android.backspace(); raw = composed = ''; };
+let erase = () => { Android.backspace(); raw = composed = ''; };
 kb.addEventListener('pointerdown', e => {
   const k = e.target.closest('.k'); if (!k) return;
   e.preventDefault(); stopPress(); k.classList.add('down'); k.setPointerCapture(e.pointerId);
@@ -205,5 +206,5 @@ const HOST = {
 };
 
 // Android gọi mỗi khi bàn phím mở ra trên một ô nhập
-window.onStart = isSecret => { Object.assign(look, load('look', {})); applyLook(); secret = isSecret; clipsOpen = sym = false; openPanel = null; shift = 0; raw = composed = ''; autoShift(); draw(); };
+window.onStart = isSecret => { Object.assign(look, load('look', {})); applyLook(); secret = isSecret; clipsOpen = false; sym = 0; openPanel = null; shift = 0; raw = composed = ''; autoShift(); draw(); };
 draw();
