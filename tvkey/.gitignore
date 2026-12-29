@@ -1,0 +1,5 @@
+build/
+.gradle/
+*.apk
+*.keystore
+web/go-viet-pro.html

@@ -1,0 +1,6 @@
+{
+  "name": "Sổ Nổi Shipper",
+  "description": "Ứng dụng bong bóng nổi ghi âm giọng nói ghi chú nợ khách cho shipper, đối soát ngân hàng cuối ngày và tự động đưa dư nợ về 0 khi khách chuyển khoản.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

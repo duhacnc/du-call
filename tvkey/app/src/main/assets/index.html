@@ -1,0 +1,42 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Du TvKey</title>
+<style>
+:root{--bg:#f4f5f9;--card:#fff;--ink:#161a2b;--mute:#6b7085;--line:#e3e5ee;--acc:#e5383b;--acc2:#ff8a3d}
+@media(prefers-color-scheme:dark){:root{--bg:#0f111a;--card:#191c29;--ink:#eef0f8;--mute:#9298b0;--line:#2a2e40}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font:16px system-ui,sans-serif;background:var(--bg);color:var(--ink);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:12px 16px}
+h1{font-size:19px;flex:1}h1 b{color:var(--acc)}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.seg{display:flex;gap:6px;padding:0 16px 10px;align-items:center}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.seg span{margin-left:auto;color:var(--mute);font-size:13px}
+#ed{flex:1;margin:0 16px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font:inherit;font-size:19px;line-height:1.6;resize:none;outline:none}
+#live{min-height:24px;padding:2px 20px;color:var(--acc);font-style:italic;font-size:14px}
+nav{display:flex;gap:6px;padding:4px 16px calc(12px + env(safe-area-inset-bottom))}
+nav button{flex:1;padding:10px 0;font-size:14px}
+#bub{position:fixed;right:22px;bottom:96px;width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(140deg,var(--acc2),var(--acc));box-shadow:0 8px 24px #e5383b66;display:grid;place-items:center;touch-action:none;z-index:5;transition:left .2s,transform .15s}
+#bub.drag{transition:none;transform:scale(1.1)}
+#bub.on{animation:p 1.2s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #e5383baa}100%{box-shadow:0 0 0 24px #e5383b00}}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;z-index:10}
+.sheet.open{display:flex}
+.panel{width:100%;max-height:80dvh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 16px 28px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center}.row>.g{flex:1;min-width:0}
+.item{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input[type=text]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;width:100%}
+small{color:var(--mute)}
+#toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;text-align:center;max-width:90%}
+#toast.on{opacity:1}
+</style></head><body>
+<header><h1>Du <b>TvKey</b></h1><button id="bNotes">Ghi chú</button><button id="bSet" aria-label="Cài đặt">⚙</button></header>
+<div class="seg"><button data-m="telex">Telex</button><button data-m="vni">VNI</button><button data-m="off">Tắt</button><span id="count"></span></div>
+<textarea id="ed" placeholder="Gõ ở đây, hoặc chạm bong bóng để nói…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+<div id="live"></div>
+<nav><button id="bUndo">Hoàn tác</button><button id="bCopy">Sao chép</button><button id="bShare">Chia sẻ</button><button id="bNew">Trang mới</button></nav>
+<button id="bub" aria-label="Nói"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+<div id="toast"></div>
+<script src="engine.js"></script><script src="app.js"></script>
+</body></html>
