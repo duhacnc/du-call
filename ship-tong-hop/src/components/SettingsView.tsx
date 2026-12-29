@@ -1,3 +1,4 @@
+import { BubbleSettings } from './BubbleSettings';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   CheckCircle2,
@@ -299,6 +300,7 @@ export function SettingsView({
 
       {/* Right: Cloud sync + Live QR preview + Backup */}
       <div className="lg:col-span-5 space-y-5">
+        <BubbleSettings />
         {/* Cloud account */}
         <section className="rounded-2xl border border-line bg-surface p-5">
           <div className="flex items-center gap-2.5 mb-2">

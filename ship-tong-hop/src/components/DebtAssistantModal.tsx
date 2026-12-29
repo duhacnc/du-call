@@ -15,6 +15,9 @@ interface Props {
   onClose: () => void;
   onCreateDebt: (c: { customerName: string; customerPhone: string; amount: number; debtType: DebtType; note: string }) => Promise<void> | void;
   onCollect: (c: { customerName: string; customerPhone: string; debts: DebtRecord[]; amount: number; note: string }) => Promise<void> | void;
+  /** Câu đã nói qua bong bóng nổi, tự đưa vào trợ lý để xác nhận */
+  incomingTexts?: string[];
+  onIncomingHandled?: () => void;
 }
 
 interface Msg {
@@ -35,7 +38,8 @@ function nowLabel() {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export function DebtAssistantModal({ open, debts, onClose, onCreateDebt, onCollect }: Props) {
+export function DebtAssistantModal({ open, debts, onClose, onCreateDebt, onCollect, incomingTexts, onIncomingHandled }: Props) {
+  const sendRef = useRef<(raw?: string) => void>(() => {});
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [listening, setListening] = useState(false);
@@ -50,6 +54,13 @@ export function DebtAssistantModal({ open, debts, onClose, onCreateDebt, onColle
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [msgs]);
+
+  useEffect(() => {
+    if (!open || !incomingTexts?.length) return;
+    incomingTexts.forEach((t) => sendRef.current(t));
+    onIncomingHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, incomingTexts]);
 
   if (!open) return null;
 
@@ -72,6 +83,8 @@ export function DebtAssistantModal({ open, debts, onClose, onCreateDebt, onColle
     }
     push({ role: 'bot', command: r.command, state: 'pending' });
   };
+
+  sendRef.current = send;
 
   const updateCmd = (id: number, patch: Partial<AssistantCommand>) =>
     setMsgs((prev) =>

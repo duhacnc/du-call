@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShipContactsPlugin.class);
+        registerPlugin(BubblePlugin.class);
         super.onCreate(savedInstanceState);
         askBackgroundOnce();
     }

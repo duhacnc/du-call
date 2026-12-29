@@ -38,6 +38,7 @@ import {
 } from '../utils/ledger';
 import { getDebtPhoto } from '../lib/videoStore';
 import { formatCompactVnd } from '../utils/orderGrouping';
+import { DeliveryRateCard } from './DeliveryRateCard';
 import type { PaymentTarget } from './PaymentModal';
 import type { ZaloReminderTarget } from './ZaloReminderModal';
 
@@ -791,6 +792,7 @@ export function LedgerView({
   // Outer Ledger List: clean customer summary rows ONLY (total amount + order count)
   return (
     <div className="space-y-6">
+      <DeliveryRateCard />
       {/* KPI Summary Grid */}
       <section aria-label="Tổng quan công nợ" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="rounded-2xl bg-surface border border-line p-4 sm:p-5">

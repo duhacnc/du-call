@@ -87,6 +87,7 @@ import { SettingsView } from './components/SettingsView';
 import { DebtFormModal } from './components/DebtFormModal';
 import { PaymentModal, type PaymentTarget } from './components/PaymentModal';
 import { DebtAssistantModal } from './components/DebtAssistantModal';
+import { getBubble, takePendingTexts } from './lib/bubble';
 import { ReturnVideoModal } from './components/ReturnVideoModal';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
 import {
@@ -167,6 +168,24 @@ function ShipperApp() {
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [zaloTarget, setZaloTarget] = useState<ZaloReminderTarget | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [bubbleTexts, setBubbleTexts] = useState<string[]>([]);
+
+  // Bong bóng nói nổi: câu đã nói ngoài app được đưa vào Trợ lý để xác nhận ghi sổ
+  useEffect(() => {
+    const pull = async () => {
+      const t = await takePendingTexts();
+      if (t.length) {
+        setActiveTab('ledger');
+        setBubbleTexts(t);
+        setAssistantOpen(true);
+      }
+    };
+    void pull();
+    const sub = getBubble()?.addListener('resume', () => void pull());
+    return () => {
+      void Promise.resolve(sub).then((h) => h?.remove());
+    };
+  }, []);
   const [debtPrefill, setDebtPrefill] = useState<{ customerName: string; customerPhone: string; address: string } | null>(null);
   const [returnVideoOpen, setReturnVideoOpen] = useState(false);
   const [returnInitialCode, setReturnInitialCode] = useState('');
@@ -1110,6 +1129,8 @@ function ShipperApp() {
 
       <DebtAssistantModal
         open={assistantOpen}
+        incomingTexts={bubbleTexts}
+        onIncomingHandled={() => setBubbleTexts([])}
         debts={debts}
         onClose={() => setAssistantOpen(false)}
         onCreateDebt={(c) =>
