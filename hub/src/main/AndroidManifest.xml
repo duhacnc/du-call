@@ -18,6 +18,7 @@
         <package android:name="com.duhacnc.dutv" />
         <package android:name="sh.voicestudio.mobile" />
         <package android:name="vn.du.tvkey" />
+        <package android:name="com.duhacnc.dumark" />
     </queries>
 
     <application

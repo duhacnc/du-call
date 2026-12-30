@@ -1,0 +1,55 @@
+name: Build Du Mark
+
+on:
+  push:
+    branches: [ 'ducall-*' ]
+    paths:
+      - 'mark/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'debug.keystore'
+      - '.github/workflows/build-mark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Khoa ky rieng (secret KEYSTORE_BASE64)
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "Thieu secret KEYSTORE_BASE64"; exit 1; fi
+          echo "$KS" | base64 -d > debug.keystore
+          echo "Da nap khoa ky rieng"
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # So ban = so lan chay + 100 de luon lon hon cac ban cu (call-38, ...)
+      - name: Build Du Mark
+        run: |
+          NUM=$(( ${{ github.run_number }} + 100 ))
+          echo "NUM=$NUM" >> $GITHUB_ENV
+          gradle :mark:assembleDebug --no-daemon -PbuildNum=$NUM
+
+      - name: Phat hanh Du Mark (ban rieng)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          cp mark/build/outputs/apk/debug/mark-debug.apk DuMark.apk
+          gh release create "mark-$NUM" DuMark.apk --title "Du Mark #$NUM" \
+            --notes "Du Mark - ban rieng, cap nhat doc lap." --target "$SHA"
