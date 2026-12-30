@@ -34,25 +34,27 @@ object Stamp {
         return String.format(Locale.US, "%.5f°, %.5f°%s", la, ln, acc)
     }
 
-    /** Vẽ khối thông tin ở đáy ảnh. bmp phải là bản có thể sửa (mutable). */
+    /** Vẽ khối thông tin ở đáy ảnh, logo nằm ngay phía trên. bmp phải là bản có thể sửa (mutable). */
     fun draw(bmp: Bitmap, info: StampInfo, s: Settings, logo: Bitmap? = null) {
-        drawLogo(bmp, s, logo)
-        drawText(bmp, info, s)
+        val top = drawText(bmp, info, s)
+        drawLogo(bmp, s, logo, top)
     }
 
-    /** Logo của bạn ở góc trên (trái hoặc phải). */
-    private fun drawLogo(bmp: Bitmap, s: Settings, logo: Bitmap?) {
+    /** Logo nằm ngay trên khối vị trí, cùng phía với chữ; to nhỏ theo s.logoSize. */
+    private fun drawLogo(bmp: Bitmap, s: Settings, logo: Bitmap?, textTop: Float) {
         if (logo == null) return
         val w = bmp.width.toFloat()
-        val box = w * 0.22f * s.scale
+        val box = w * s.logoSize
         val k = minOf(box / logo.width, box / logo.height)
         val lw = logo.width * k; val lh = logo.height * k
-        val pad = 36f * w / 1080f
-        val x = if (s.logoRight) w - pad - lw else pad
-        Canvas(bmp).drawBitmap(logo, null, android.graphics.RectF(x, pad, x + lw, pad + lh), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        val pad = 36f * w / 1080f * s.scale
+        val x = if (s.right) w - pad - lw else pad
+        val gap = 14f * w / 1080f
+        val y = textTop - gap - lh
+        Canvas(bmp).drawBitmap(logo, null, android.graphics.RectF(x, y, x + lw, y + lh), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
     }
 
-    private fun drawText(bmp: Bitmap, info: StampInfo, s: Settings) {
+    private fun drawText(bmp: Bitmap, info: StampInfo, s: Settings): Float {
         val w = bmp.width.toFloat()
         val u = w / 1080f * s.scale // đơn vị co giãn theo bề rộng ảnh
         val pad = 36f * u
@@ -77,7 +79,7 @@ object Stamp {
         if (s.showNote && info.note.isNotBlank()) lines += layout(info.note, noteP, textW)
         if (s.showAddress && !info.address.isNullOrBlank()) lines += layout(info.address, smallP, textW)
         if (s.showCoords) coords(info)?.let { lines += layout(it, smallP, textW) }
-        if (lines.isEmpty() && timeText == null && dateLine == null) return
+        if (lines.isEmpty() && timeText == null && dateLine == null) return bmp.height - 36f * u
 
         var h = 0f
         val gap = 8f * u
@@ -119,5 +121,6 @@ object Stamp {
             c.save(); c.translate(pad, y); l.draw(c); c.restore()
             y += l.height + gap
         }
+        return top
     }
 }

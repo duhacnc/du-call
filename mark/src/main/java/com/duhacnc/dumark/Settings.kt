@@ -20,6 +20,7 @@ class Settings(ctx: Context) {
     var note by mutableStateOf(p.getString("note", "") ?: ""); private set
     var scale by mutableFloatStateOf(p.getFloat("scale", 1f)); private set
     var full by mutableStateOf(p.getBoolean("full", false)); private set
+    var logoSize by mutableFloatStateOf(p.getFloat("logoSize", 0.25f)); private set
     var logoRight by mutableStateOf(p.getBoolean("logoRight", false)); private set
     /** Tăng mỗi khi đổi logo để giao diện tải lại */
     var logoVersion by androidx.compose.runtime.mutableIntStateOf(0); private set
@@ -34,6 +35,7 @@ class Settings(ctx: Context) {
     fun note(v: String) { note = v.take(120); p.edit().putString("note", note).apply() }
     fun full(v: Boolean) { full = v; p.edit().putBoolean("full", v).apply() }
     fun logoRight(v: Boolean) { logoRight = v; p.edit().putBoolean("logoRight", v).apply() }
+    fun logoSize(v: Float) { logoSize = v; p.edit().putFloat("logoSize", v).apply() }
     fun logoChanged() { logoVersion++ }
     fun scale(v: Float) { scale = v; p.edit().putFloat("scale", v).apply() }
 }

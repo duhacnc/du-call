@@ -33,7 +33,7 @@ class VideoStamper(private val settings: Settings, private val logo: () -> Bitma
             val uh = if (r == 90 || r == 270) bw else bh
             val i = info
             // vẽ lại mỗi giây (giờ đổi) hoặc khi nội dung đổi
-            val key = "${i.time / 1000}|${i.address}|${i.lat}|${i.lng}|${i.note}|$uw|$uh|${settings.scale}|${settings.right}|${settings.logoVersion}|${settings.logoRight}|${settings.showTime}|${settings.showDate}|${settings.showAddress}|${settings.showCoords}|${settings.showNote}|${settings.h24}"
+            val key = "${i.time / 1000}|${i.address}|${i.lat}|${i.lng}|${i.note}|$uw|$uh|${settings.scale}|${settings.right}|${settings.logoVersion}|${settings.logoSize}|${settings.showTime}|${settings.showDate}|${settings.showAddress}|${settings.showCoords}|${settings.showNote}|${settings.h24}"
             if (key != cachedKey || cached == null) {
                 cached?.recycle()
                 cached = Bitmap.createBitmap(uw, uh, Bitmap.Config.ARGB_8888).also { Stamp.draw(it, i, settings, logo()) }

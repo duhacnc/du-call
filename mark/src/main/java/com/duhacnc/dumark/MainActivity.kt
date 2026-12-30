@@ -348,20 +348,12 @@ private fun CameraScreen(
         Box(mod.then(gestures)) {
             AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
             val logo = remember(s.logoVersion) { Logo.get(ctx) }
-            if (logo != null) {
-                Image(
-                    logo.asImageBitmap(), "Logo",
-                    Modifier.align(if (s.logoRight) Alignment.TopEnd else Alignment.TopStart)
-                        .padding(top = 64.dp, start = 12.dp, end = 12.dp)
-                        .fillMaxWidth((0.22f * s.scale).coerceAtMost(0.5f)),
-                    contentScale = ContentScale.Fit
-                )
-            }
             // xem trước nội dung sẽ in lên ảnh
             Column(
                 Modifier.align(if (s.right) Alignment.BottomEnd else Alignment.BottomStart).padding(12.dp).fillMaxWidth(0.9f),
                 horizontalAlignment = if (s.right) Alignment.End else Alignment.Start
             ) {
+                if (logo != null) Image(logo.asImageBitmap(), "Logo", Modifier.padding(bottom = 6.dp).fillMaxWidth((s.logoSize / 0.9f).coerceAtMost(1f)), contentScale = ContentScale.Fit)
                 if (s.showNote && s.note.isNotBlank()) Text(s.note, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 if (s.showAddress) Text(address ?: if (!locOk) "Chưa cấp quyền vị trí" else if (!where.gpsOn()) "Hãy bật định vị (GPS)" else "Đang xác định địa chỉ…", color = Color.White, fontSize = 13.sp, maxLines = 3)
                 if (s.showCoords) Text(Stamp.coords(StampInfo(now, loc?.latitude, loc?.longitude, loc?.takeIf { it.hasAccuracy() }?.accuracy, null, "")) ?: "Đang lấy toạ độ…", color = Color.White, fontSize = 13.sp)
@@ -541,13 +533,15 @@ private fun SettingsScreen(s: Settings) {
                 if (logo != null) TextButton(onClick = { Logo.clear(ctx); s.logoChanged() }) { Text("Xóa logo", color = Color(0xFFD32F2F)) }
             }
         }
-        Sw("Logo ở góc phải", s.logoRight, s::logoRight)
+        Text("Cỡ logo: ${(s.logoSize * 100).toInt()}%", Modifier.padding(top = 4.dp))
+        Slider(s.logoSize, s::logoSize, valueRange = 0.08f..0.6f)
+        Text("Logo nằm ngay phía trên khối giờ, địa chỉ. Căn trái hoặc phải theo mục Căn lề phải.", fontSize = 13.sp, color = Color(0xFF666666))
         Spacer(Modifier.height(16.dp))
         Text("Hiển thị", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         Sw("Chụp toàn màn hình", s.full, s::full)
         Sw("Giờ 24 tiếng", s.h24, s::h24)
         Sw("Căn lề phải", s.right, s::right)
-        Text("Cỡ chữ và logo: ${(s.scale * 100).toInt()}%", Modifier.padding(top = 8.dp))
+        Text("Cỡ chữ: ${(s.scale * 100).toInt()}%", Modifier.padding(top = 8.dp))
         Slider(s.scale, s::scale, valueRange = 0.7f..1.5f)
         Spacer(Modifier.height(12.dp))
         Text(
