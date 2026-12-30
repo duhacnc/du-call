@@ -35,7 +35,24 @@ object Stamp {
     }
 
     /** Vẽ khối thông tin ở đáy ảnh. bmp phải là bản có thể sửa (mutable). */
-    fun draw(bmp: Bitmap, info: StampInfo, s: Settings) {
+    fun draw(bmp: Bitmap, info: StampInfo, s: Settings, logo: Bitmap? = null) {
+        drawLogo(bmp, s, logo)
+        drawText(bmp, info, s)
+    }
+
+    /** Logo của bạn ở góc trên (trái hoặc phải). */
+    private fun drawLogo(bmp: Bitmap, s: Settings, logo: Bitmap?) {
+        if (logo == null) return
+        val w = bmp.width.toFloat()
+        val box = w * 0.22f * s.scale
+        val k = minOf(box / logo.width, box / logo.height)
+        val lw = logo.width * k; val lh = logo.height * k
+        val pad = 36f * w / 1080f
+        val x = if (s.logoRight) w - pad - lw else pad
+        Canvas(bmp).drawBitmap(logo, null, android.graphics.RectF(x, pad, x + lw, pad + lh), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    }
+
+    private fun drawText(bmp: Bitmap, info: StampInfo, s: Settings) {
         val w = bmp.width.toFloat()
         val u = w / 1080f * s.scale // đơn vị co giãn theo bề rộng ảnh
         val pad = 36f * u

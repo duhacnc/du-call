@@ -16,7 +16,7 @@ import java.util.Locale
 
 object Capture {
     /** Đọc ảnh vừa chụp, xoay đúng chiều, đóng dấu và lưu vào Ảnh/DuMark. Trả về Uri ảnh đã lưu. */
-    fun process(ctx: Context, src: File, info: StampInfo, s: Settings, mirror: Boolean): Uri? {
+    fun process(ctx: Context, src: File, info: StampInfo, s: Settings, mirror: Boolean, logo: Bitmap? = null): Uri? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(src.path, bounds)
         var sample = 1
@@ -39,7 +39,7 @@ object Capture {
         }
         if (bmp !== raw) raw.recycle()
 
-        Stamp.draw(bmp, info, s)
+        Stamp.draw(bmp, info, s, logo)
 
         val name = "DuMark_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(info.time)) + ".jpg"
         val values = ContentValues().apply {

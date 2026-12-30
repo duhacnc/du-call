@@ -19,6 +19,10 @@ class Settings(ctx: Context) {
     var right by mutableStateOf(p.getBoolean("right", false)); private set
     var note by mutableStateOf(p.getString("note", "") ?: ""); private set
     var scale by mutableFloatStateOf(p.getFloat("scale", 1f)); private set
+    var full by mutableStateOf(p.getBoolean("full", false)); private set
+    var logoRight by mutableStateOf(p.getBoolean("logoRight", false)); private set
+    /** Tăng mỗi khi đổi logo để giao diện tải lại */
+    var logoVersion by androidx.compose.runtime.mutableIntStateOf(0); private set
 
     fun time(v: Boolean) { showTime = v; p.edit().putBoolean("time", v).apply() }
     fun date(v: Boolean) { showDate = v; p.edit().putBoolean("date", v).apply() }
@@ -28,5 +32,8 @@ class Settings(ctx: Context) {
     fun h24(v: Boolean) { h24 = v; p.edit().putBoolean("h24", v).apply() }
     fun right(v: Boolean) { right = v; p.edit().putBoolean("right", v).apply() }
     fun note(v: String) { note = v.take(120); p.edit().putString("note", note).apply() }
+    fun full(v: Boolean) { full = v; p.edit().putBoolean("full", v).apply() }
+    fun logoRight(v: Boolean) { logoRight = v; p.edit().putBoolean("logoRight", v).apply() }
+    fun logoChanged() { logoVersion++ }
     fun scale(v: Float) { scale = v; p.edit().putFloat("scale", v).apply() }
 }

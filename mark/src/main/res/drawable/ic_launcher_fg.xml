@@ -1,7 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M30,38h12l4,-6h16l4,6h12v38h-48z" />
-    <path android:fillColor="#1565C0" android:pathData="M54,44a12,12 0 1,0 0.01,0z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M54,49a7,7 0 1,0 0.01,0z" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- bóng đổ nhẹ -->
+    <path android:fillColor="#33000000"
+        android:pathData="M54,85 C54,85 34,65 34,51 A20,20 0 1 1 74,51 C74,65 54,85 54,85 Z"/>
+    <!-- ghim vị trí -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,82 C54,82 34,62 34,48 A20,20 0 1 1 74,48 C74,62 54,82 54,82 Z"/>
+    <!-- ống kính -->
+    <path android:fillColor="#FF0D47A1"
+        android:pathData="M54,36 a12,12 0 1 1 0,24 a12,12 0 1 1 0,-24 z"/>
+    <path android:fillColor="#FFFF9800"
+        android:pathData="M54,42 a6,6 0 1 1 0,12 a6,6 0 1 1 0,-12 z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M50.5,44 a2,2 0 1 1 0,0.01 z"/>
 </vector>
