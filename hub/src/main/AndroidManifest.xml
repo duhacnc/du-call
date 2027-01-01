@@ -19,6 +19,7 @@
         <package android:name="sh.voicestudio.mobile" />
         <package android:name="vn.du.tvkey" />
         <package android:name="com.duhacnc.dumark" />
+        <package android:name="com.apkforge.khoanhkhac" />
     </queries>
 
     <application

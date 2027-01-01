@@ -70,7 +70,8 @@ internal val APPS = listOf(
     HubApp("DuTv", "Xem tivi và YouTube không quảng cáo", "com.duhacnc.dutv", "DuTv.apk", "T"),
     HubApp("VoiceStudio", "Đọc văn bản, nhân bản giọng, lồng tiếng, chép lời (chạy offline)", "sh.voicestudio.mobile", "VoiceStudio.apk", "V"),
     HubApp("Du TvKey", "Bàn phím tiếng Việt: gõ Telex/VNI, giọng nói, dịch nhanh", "vn.du.tvkey", "DuTvKey.apk", "K"),
-    HubApp("Du Mark", "Chụp ảnh in giờ, ngày, địa chỉ và toạ độ GPS lên ảnh", "com.duhacnc.dumark", "DuMark.apk", "M")
+    HubApp("Du Mark", "Chụp ảnh in giờ, ngày, địa chỉ và toạ độ GPS lên ảnh", "com.duhacnc.dumark", "DuMark.apk", "M"),
+    HubApp("Khoảnh Khắc", "Thư viện ảnh và video: sửa ảnh, tách nền, dọn ảnh trùng, thư mục khoá bằng PIN", "com.apkforge.khoanhkhac", "KhoanhKhac.apk", "K")
 )
 
 class AssetRef(val tag: String, val url: String)
