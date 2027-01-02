@@ -933,10 +933,13 @@ fun OppoDialerScreen(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    IconButton(onClick = { CallRecorder.togglePlayback(rec.path) }) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = "Nghe", tint = OppoGreen)
+                                    IconButton(onClick = { CallRecorder.togglePlayback(context, rec.path) }) {
+                                        Icon(
+                                            if (CallRecorder.playingPath == rec.path) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                            contentDescription = "Nghe", tint = OppoGreen
+                                        )
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(modifier = Modifier.weight(1f).clickable { CallRecorder.togglePlayback(context, rec.path) }) {
                                         Text(
                                             rec.name,
                                             fontSize = 13.sp,
@@ -948,6 +951,10 @@ fun OppoDialerScreen(
                                             fontSize = 11.sp,
                                             color = OppoTextSecondary
                                         )
+                                    }
+                                    TextButton(onClick = { CallRecorder.share(context, rec.path, zalo = true) }) { Text("Zalo", color = Color(0xFF0068FF), fontWeight = FontWeight.Bold) }
+                                    IconButton(onClick = { CallRecorder.share(context, rec.path, zalo = false) }) {
+                                        Icon(Icons.Default.Share, contentDescription = "Chia sẻ", tint = OppoGreen)
                                     }
                                     IconButton(onClick = {
                                         CallRecorder.deleteRecording(rec.path)

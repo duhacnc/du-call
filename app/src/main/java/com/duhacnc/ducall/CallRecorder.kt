@@ -1,6 +1,12 @@
 package com.duhacnc.ducall
 
 import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
@@ -24,7 +30,10 @@ data class RecordingFileItem(
 object CallRecorder {
     private var recorder: MediaRecorder? = null
     private var player: MediaPlayer? = null
-    private var currentPlayingPath: String? = null
+    private var currentFile: File? = null
+    /** Đường dẫn bản ghi đang phát (để giao diện đổi biểu tượng nghe/dừng) */
+    var playingPath by mutableStateOf<String?>(null)
+        private set
     var isRecording: Boolean = false
         private set
 
@@ -44,9 +53,15 @@ object CallRecorder {
     ): Boolean {
         if (isRecording) return true
         val safeNumber = phoneNumber.replace(Regex("[^0-9+]"), "").ifBlank { "khong_xac_dinh" }
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val now = Date()
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now)
         val ext = if (format == "3gp") "3gp" else "m4a"
-        val outputFile = File(getDir(context), "DuCall_${safeNumber}_$stamp.$ext")
+        // Thứ tự cuộc gọi trong ngày: 001, 002, ...
+        val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(now)
+        val sp = context.getSharedPreferences("du_call_rec", Context.MODE_PRIVATE)
+        val seq = (if (sp.getString("day", "") == day) sp.getInt("seq", 0) else 0) + 1
+        sp.edit().putString("day", day).putInt("seq", seq).apply()
+        val outputFile = File(getDir(context), "DuCall_${safeNumber}_${stamp}_${String.format(Locale.US, "%03d", seq)}.$ext")
 
         val sources = buildList {
             when (preferredSource) {
@@ -79,6 +94,7 @@ object CallRecorder {
                 mr.prepare()
                 mr.start()
                 recorder = mr
+                currentFile = outputFile
                 isRecording = true
                 return true
             } catch (_: Exception) {
@@ -96,7 +112,10 @@ object CallRecorder {
         try {
             recorder?.stop()
         } catch (_: Exception) {
+            // Cuộc gọi quá ngắn hoặc không thu được âm: bỏ file hỏng để không bị "không đọc được"
+            try { currentFile?.let { if (it.length() < 4096) it.delete() } } catch (_: Exception) {}
         } finally {
+            currentFile = null
             try {
                 recorder?.reset()
                 recorder?.release()
@@ -123,7 +142,7 @@ object CallRecorder {
     }
 
     fun deleteRecording(path: String): Boolean {
-        if (currentPlayingPath == path) stopPlayback()
+        if (playingPath == path) stopPlayback()
         return try {
             File(path).delete()
         } catch (_: Exception) {
@@ -131,22 +150,70 @@ object CallRecorder {
         }
     }
 
-    fun togglePlayback(path: String) {
-        if (currentPlayingPath == path && player?.isPlaying == true) {
-            stopPlayback()
+    fun togglePlayback(context: Context, path: String) {
+        if (playingPath == path) { stopPlayback(); return }
+        stopPlayback()
+        val f = File(path)
+        if (!f.exists() || f.length() < 1024) {
+            Toast.makeText(context, "File ghi âm trống hoặc bị lỗi, không nghe được", Toast.LENGTH_LONG).show()
             return
         }
-        stopPlayback()
         try {
-            player = MediaPlayer().apply {
-                setDataSource(path)
-                setOnCompletionListener { stopPlayback() }
-                prepare()
-                start()
+            java.io.FileInputStream(f).use { fis ->
+                player = MediaPlayer().apply {
+                    setAudioAttributes(
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()
+                    )
+                    setDataSource(fis.fd)
+                    setOnCompletionListener { stopPlayback() }
+                    prepare()
+                    start()
+                }
             }
-            currentPlayingPath = path
+            playingPath = path
         } catch (_: Exception) {
             stopPlayback()
+            Toast.makeText(context, "Không phát được trong app, đang mở bằng ứng dụng khác", Toast.LENGTH_LONG).show()
+            openExternal(context, path)
+        }
+    }
+
+    private fun mimeOf(path: String) = if (path.endsWith(".3gp", true)) "audio/3gpp" else "audio/mp4"
+
+    private fun uriOf(context: Context, path: String) =
+        FileProvider.getUriForFile(context, context.packageName + ".update", File(path))
+
+    /** Mở bằng trình phát nhạc khác trong máy. */
+    fun openExternal(context: Context, path: String) {
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uriOf(context, path), mimeOf(path))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            Toast.makeText(context, "Không có ứng dụng nào mở được file này", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Chia sẻ file ghi âm. zalo = true thì gửi thẳng sang Zalo (nếu chưa cài thì mở bảng chọn ứng dụng). */
+    fun share(context: Context, path: String, zalo: Boolean) {
+        try {
+            val send = Intent(Intent.ACTION_SEND).setType(mimeOf(path))
+                .putExtra(Intent.EXTRA_STREAM, uriOf(context, path))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (zalo) {
+                try {
+                    context.startActivity(Intent(send).setPackage("com.zing.zalo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Chưa cài Zalo, chọn ứng dụng khác để gửi", Toast.LENGTH_SHORT).show()
+                }
+            }
+            context.startActivity(Intent.createChooser(send, "Chia sẻ ghi âm").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Toast.makeText(context, "Không chia sẻ được: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -160,6 +227,6 @@ object CallRecorder {
         } catch (_: Exception) {
         }
         player = null
-        currentPlayingPath = null
+        playingPath = null
     }
 }
