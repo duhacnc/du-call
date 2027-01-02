@@ -20,8 +20,12 @@ data class RecordingFileItem(
     val name: String,
     val path: String,
     val sizeKb: Long,
-    val lastModified: Long
-)
+    val lastModified: Long,
+    val durationMs: Long = -1L
+) {
+    /** "30 giây", "1 phút 18 giây"; rỗng nếu chưa đọc được */
+    val durationText: String get() = CallRecorder.formatDuration(durationMs)
+}
 
 /**
  * Ghi âm cuộc gọi bằng MediaRecorder riêng — KHÔNG phát câu thông báo tới đầu dây bên kia.
@@ -126,6 +130,34 @@ object CallRecorder {
         }
     }
 
+    private val durCache = HashMap<String, Long>()
+
+    private fun durationOf(f: File): Long {
+        val key = f.absolutePath + "|" + f.lastModified() + "|" + f.length()
+        durCache[key]?.let { return it }
+        return try {
+            val r = android.media.MediaMetadataRetriever()
+            try {
+                r.setDataSource(f.absolutePath)
+                val d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: -1L
+                if (d >= 0) durCache[key] = d
+                d
+            } finally { try { r.release() } catch (_: Exception) {} }
+        } catch (_: Exception) { -1L }
+    }
+
+    fun formatDuration(ms: Long): String {
+        if (ms < 0) return ""
+        val total = (ms + 500) / 1000
+        if (total < 1) return "Dưới 1 giây"
+        val h = total / 3600; val m = (total % 3600) / 60; val s = total % 60
+        return buildString {
+            if (h > 0) append("$h giờ ")
+            if (m > 0) append("$m phút ")
+            if (s > 0 || (h == 0L && m == 0L)) append("$s giây")
+        }.trim()
+    }
+
     fun listRecordings(context: Context): List<RecordingFileItem> {
         val dir = getDir(context)
         return (dir.listFiles() ?: emptyArray())
@@ -136,7 +168,8 @@ object CallRecorder {
                     name = it.nameWithoutExtension,
                     path = it.absolutePath,
                     sizeKb = (it.length() / 1024L).coerceAtLeast(1L),
-                    lastModified = it.lastModified()
+                    lastModified = it.lastModified(),
+                    durationMs = if (it == currentFile) -1L else durationOf(it)
                 )
             }
     }

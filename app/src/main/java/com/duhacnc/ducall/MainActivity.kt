@@ -947,9 +947,10 @@ fun OppoDialerScreen(
                                             maxLines = Int.MAX_VALUE
                                         )
                                         Text(
-                                            "${rec.sizeKb} KB",
-                                            fontSize = 11.sp,
-                                            color = OppoTextSecondary
+                                            (if (rec.durationText.isNotEmpty()) "${rec.durationText} · " else "") + "${rec.sizeKb} KB",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = OppoGreen
                                         )
                                     }
                                     TextButton(onClick = { CallRecorder.share(context, rec.path, zalo = true) }) { Text("Zalo", color = Color(0xFF0068FF), fontWeight = FontWeight.Bold) }
