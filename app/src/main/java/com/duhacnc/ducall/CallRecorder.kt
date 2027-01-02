@@ -21,7 +21,8 @@ data class RecordingFileItem(
     val path: String,
     val sizeKb: Long,
     val lastModified: Long,
-    val durationMs: Long = -1L
+    val durationMs: Long = -1L,
+    val source: String = ""
 ) {
     /** "30 giây", "1 phút 18 giây"; rỗng nếu chưa đọc được */
     val durationText: String get() = CallRecorder.formatDuration(durationMs)
@@ -77,13 +78,23 @@ object CallRecorder {
             add(MediaRecorder.AudioSource.MIC)
         }.distinct()
 
-        for (src in sources) {
+        return begin(context.applicationContext, outputFile, ext, sources, 0)
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun label(src: Int) = when (src) {
+        MediaRecorder.AudioSource.VOICE_CALL -> "Tiếng cuộc gọi (cả hai bên)"
+        MediaRecorder.AudioSource.VOICE_COMMUNICATION -> "Micro cuộc gọi"
+        else -> "Micro máy (hãy bật loa ngoài để thu người kia)"
+    }
+
+    /** Thử lần lượt các nguồn thu từ vị trí [from]; ghi lại nguồn nào đang dùng. */
+    private fun begin(context: Context, outputFile: File, ext: String, sources: List<Int>, from: Int): Boolean {
+        for (i in from until sources.size) {
+            val src = sources[i]
             try {
-                val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    MediaRecorder(context)
-                } else {
-                    MediaRecorder()
-                }
+                val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()
                 mr.setAudioSource(src)
                 if (ext == "3gp") {
                     mr.setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP)
@@ -100,15 +111,41 @@ object CallRecorder {
                 recorder = mr
                 currentFile = outputFile
                 isRecording = true
+                context.getSharedPreferences("du_call_rec", Context.MODE_PRIVATE).edit()
+                    .putString("src_" + outputFile.name, label(src)).apply()
+                CallTrace.add(context, "Ghi âm bằng nguồn: ${label(src)}")
+                // Nhiều máy (ColorOS...) vẫn "ghi được" nguồn cuộc gọi nhưng toàn im lặng:
+                // kiểm tra mức âm sau vài giây, nếu bằng 0 thì đổi sang nguồn kế tiếp.
+                if (i < sources.size - 1) {
+                    handler.postDelayed({ try { mr.maxAmplitude } catch (_: Exception) {} }, 800)
+                    var zero1 = false
+                    handler.postDelayed({
+                        if (recorder === mr && isRecording) zero1 = (try { mr.maxAmplitude } catch (_: Exception) { 1 }) == 0
+                    }, 3500)
+                    // Phải im lặng hoàn toàn ở cả hai lần đo (tránh đổi nhầm khi hai bên đang chưa nói)
+                    handler.postDelayed({
+                        if (recorder === mr && isRecording && zero1 &&
+                            (try { mr.maxAmplitude } catch (_: Exception) { 1 }) == 0
+                        ) switchSource(context, outputFile, ext, sources, i + 1)
+                    }, 8000)
+                }
                 return true
             } catch (_: Exception) {
-                try {
-                    outputFile.delete()
-                } catch (_: Exception) {
-                }
+                try { outputFile.delete() } catch (_: Exception) {}
             }
         }
         return false
+    }
+
+    private fun switchSource(context: Context, outputFile: File, ext: String, sources: List<Int>, next: Int) {
+        CallTrace.add(context, "Nguồn thu toàn im lặng, đổi sang nguồn kế tiếp")
+        val old = recorder
+        try { old?.stop() } catch (_: Exception) {}
+        try { old?.reset(); old?.release() } catch (_: Exception) {}
+        recorder = null
+        isRecording = false
+        try { outputFile.delete() } catch (_: Exception) {}
+        begin(context, outputFile, ext, sources, next)
     }
 
     fun stopRecording(context: Context) {
@@ -169,7 +206,8 @@ object CallRecorder {
                     path = it.absolutePath,
                     sizeKb = (it.length() / 1024L).coerceAtLeast(1L),
                     lastModified = it.lastModified(),
-                    durationMs = if (it == currentFile) -1L else durationOf(it)
+                    durationMs = if (it == currentFile) -1L else durationOf(it),
+                    source = context.getSharedPreferences("du_call_rec", Context.MODE_PRIVATE).getString("src_" + it.name, "") ?: ""
                 )
             }
     }

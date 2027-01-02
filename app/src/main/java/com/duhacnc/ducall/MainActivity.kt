@@ -952,6 +952,11 @@ fun OppoDialerScreen(
                                             fontWeight = FontWeight.Bold,
                                             color = OppoGreen
                                         )
+                                        if (rec.source.isNotEmpty()) Text(
+                                            "Nguồn thu: ${rec.source}",
+                                            fontSize = 11.sp,
+                                            color = if (rec.source.startsWith("Micro máy")) Color(0xFFE65100) else OppoTextSecondary
+                                        )
                                     }
                                     TextButton(onClick = { CallRecorder.share(context, rec.path, zalo = true) }) { Text("Zalo", color = Color(0xFF0068FF), fontWeight = FontWeight.Bold) }
                                     IconButton(onClick = { CallRecorder.share(context, rec.path, zalo = false) }) {
