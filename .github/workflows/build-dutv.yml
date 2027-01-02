@@ -1,11 +1,6 @@
 name: Build Du TV
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'dutv/**'
-      - '.github/workflows/build-dutv.yml'
   workflow_dispatch:
 
 permissions:

@@ -1,15 +1,6 @@
 name: Build Du Hub
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'hub/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'debug.keystore'
-      - '.github/workflows/build-hub.yml'
   workflow_dispatch:
 
 permissions:

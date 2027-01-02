@@ -1,11 +1,6 @@
 name: Build Lich Viet
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'lichviet/**'
-      - '.github/workflows/build-lichviet.yml'
   workflow_dispatch:
 
 permissions:

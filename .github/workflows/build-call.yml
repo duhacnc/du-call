@@ -1,15 +1,6 @@
 name: Build Du Call
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'app/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'debug.keystore'
-      - '.github/workflows/build-call.yml'
   workflow_dispatch:
 
 permissions:

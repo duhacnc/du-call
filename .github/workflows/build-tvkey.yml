@@ -1,11 +1,6 @@
 name: Build Du TvKey
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'tvkey/**'
-      - '.github/workflows/build-tvkey.yml'
   workflow_dispatch:
 
 permissions:

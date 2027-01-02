@@ -1,15 +1,6 @@
 name: Build Du Mark
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'mark/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
-      - 'debug.keystore'
-      - '.github/workflows/build-mark.yml'
   workflow_dispatch:
 
 permissions:

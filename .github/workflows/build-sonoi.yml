@@ -1,11 +1,6 @@
 name: Build So Noi Shipper
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'sonoi/**'
-      - '.github/workflows/build-sonoi.yml'
   workflow_dispatch:
 
 permissions:

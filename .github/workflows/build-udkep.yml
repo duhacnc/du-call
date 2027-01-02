@@ -1,11 +1,6 @@
 name: Build Du UDkep
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'udkep/**'
-      - '.github/workflows/build-udkep.yml'
   workflow_dispatch:
 
 permissions:

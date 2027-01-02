@@ -1,11 +1,6 @@
 name: Build VoiceStudio
 
 on:
-  push:
-    branches: [ 'ducall-*' ]
-    paths:
-      - 'voicestudio/**'
-      - '.github/workflows/build-voicestudio.yml'
   workflow_dispatch:
 
 permissions:
