@@ -63,7 +63,8 @@ object CallManager {
                 val ctx = inCallService
                 val unsaved = last.contactName == null
                 val delivery = ctx != null && CallExtras.numberLabel(ctx, last.number) == "Giao hàng"
-                if (unsaved || delivery) _endedCall.value = EndedCall(last.number, last.contactName ?: "", System.currentTimeMillis())
+                val notesOn = ctx == null || SettingsManager.load(ctx).notesEnabled
+                if (notesOn && (unsaved || delivery)) _endedCall.value = EndedCall(last.number, last.contactName ?: "", System.currentTimeMillis())
             }
             inCallService?.let { CallRecorder.stopRecording(it) }
             call.unregisterCallback(callback)

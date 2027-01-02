@@ -837,6 +837,38 @@ fun OppoDialerScreen(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
+                                    val tc = if (settings.isDarkTheme) Color.White else OppoTextPrimary
+                                    Text("Ghi chú, nhắc gọi, yên tĩnh", fontWeight = FontWeight.Bold, color = tc)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Hỏi ghi chú sau cuộc gọi", color = tc, modifier = Modifier.weight(1f))
+                                        Switch(checked = settings.notesEnabled, onCheckedChange = { updateSettings(settings.copy(notesEnabled = it)) })
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Nhắc gọi lại", color = tc, modifier = Modifier.weight(1f))
+                                        Switch(checked = settings.remindersEnabled, onCheckedChange = { updateSettings(settings.copy(remindersEnabled = it)) })
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Tránh bị làm phiền", color = tc, modifier = Modifier.weight(1f))
+                                        Switch(checked = settings.dnd, onCheckedChange = { updateSettings(settings.copy(dnd = it)) })
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        "Tránh bị làm phiền: cuộc gọi đến không đổ chuông, không rung, vẫn hiện thẻ cuộc gọi, và nhắc gọi lại hiện yên lặng. Số gắn nhãn \"Giao hàng\" vẫn đổ chuông bình thường.",
+                                        fontSize = 12.sp, color = OppoTextSecondary
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (settings.isDarkTheme) Color(0xFF1D242E) else Color.White
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
                                     Text(
                                         "Ghi âm cuộc gọi (không phát thông báo)",
                                         fontWeight = FontWeight.Bold,

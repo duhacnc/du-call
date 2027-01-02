@@ -32,6 +32,7 @@ data class CallReminder(val id: Long, val number: String, val name: String, val 
 object CallNotes {
     private const val PREFS = "du_call_notes"
     private const val CHANNEL = "call_reminders"
+    private const val CHANNEL_QUIET = "call_reminders_quiet"
 
     private fun sp(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -119,21 +120,25 @@ object CallNotes {
         reminders(c).forEach { schedule(c, it.copy(at = maxOf(it.at, now + 5000))) }
     }
 
-    fun notify(c: Context, id: Long, number: String, name: String, text: String) {
+    fun notify(c: Context, id: Long, number: String, name: String, text: String, quiet: Boolean = false) {
         val nm = c.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Nhắc gọi lại", NotificationManager.IMPORTANCE_HIGH))
+        val ch = if (quiet) CHANNEL_QUIET else CHANNEL
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(ch) == null) {
+            nm.createNotificationChannel(
+                if (quiet) NotificationChannel(CHANNEL_QUIET, "Nhắc gọi lại (yên lặng)", NotificationManager.IMPORTANCE_LOW)
+                else NotificationChannel(CHANNEL, "Nhắc gọi lại", NotificationManager.IMPORTANCE_HIGH)
+            )
         }
         val open = PendingIntent.getActivity(
             c, 7, Intent(c, MainActivity::class.java).putExtra("dial", number),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(c, CHANNEL)
+        val n = NotificationCompat.Builder(c, ch)
             .setSmallIcon(android.R.drawable.sym_call_outgoing)
             .setContentTitle("Nhắc gọi lại: " + name.ifBlank { number })
             .setContentText(if (text.isNotBlank()) text else number)
             .setStyle(NotificationCompat.BigTextStyle().bigText((if (text.isNotBlank()) text + "\n" else "") + number))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
@@ -155,9 +160,12 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
         val id = intent.getLongExtra("id", 0L)
-        CallNotes.notify(
+        val prefs = SettingsManager.load(context)
+        // Tắt nhắc gọi lại: bỏ qua. Bật "tránh bị làm phiền": vẫn nhắc nhưng yên lặng.
+        if (prefs.remindersEnabled) CallNotes.notify(
             context, id, intent.getStringExtra("n").orEmpty(),
-            intent.getStringExtra("nm").orEmpty(), intent.getStringExtra("t").orEmpty()
+            intent.getStringExtra("nm").orEmpty(), intent.getStringExtra("t").orEmpty(),
+            quiet = prefs.dnd
         )
         CallNotes.removeFired(context, id)
     }
@@ -169,6 +177,7 @@ fun NoteDialog(number: String, name: String, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var text by remember { mutableStateOf("") }
     var remind by remember { mutableStateOf(0) } // 0 = không nhắc
+    val remindersOn = remember { SettingsManager.load(context).remindersEnabled }
     val old = remember(number) { CallNotes.notesFor(context, number).take(3) }
     val options = listOf("Không nhắc", "Sau 15 phút", "Sau 1 giờ", "Sau 3 giờ", "9h sáng mai")
     AlertDialog(
@@ -187,8 +196,9 @@ fun NoteDialog(number: String, name: String, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(), minLines = 2
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Nhắc gọi lại", fontSize = 12.sp)
-                options.forEachIndexed { i, label ->
+                if (remindersOn) Text("Nhắc gọi lại", fontSize = 12.sp)
+                else Text("Nhắc gọi lại đang tắt (bật trong Cài đặt).", fontSize = 12.sp)
+                if (remindersOn) options.forEachIndexed { i, label ->
                     Row(
                         modifier = Modifier.fillMaxWidth().androidxClickable { remind = i },
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -210,7 +220,7 @@ fun NoteDialog(number: String, name: String, onDismiss: () -> Unit) {
                     4 -> CallNotes.tomorrow9()
                     else -> 0L
                 }
-                if (at > 0) {
+                if (at > 0 && remindersOn) {
                     CallNotes.addReminder(context, number, name, text, at)
                     android.widget.Toast.makeText(context, "Sẽ nhắc lúc ${CallNotes.fmt(at)}", android.widget.Toast.LENGTH_SHORT).show()
                 }

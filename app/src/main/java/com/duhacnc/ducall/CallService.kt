@@ -132,6 +132,14 @@ class CallService : InCallService() {
                     return
                 }
             }
+            // Tránh bị làm phiền: không đổ chuông/rung, vẫn hiện thẻ để tự bắt máy. Số gắn nhãn "Giao hàng" vẫn đổ chuông.
+            if (st0 == Call.STATE_RINGING && SettingsManager.load(this).dnd) {
+                val n = call.details?.handle?.schemeSpecificPart ?: ""
+                if (CallExtras.numberLabel(this, n) != "Giao hàng") {
+                    try { getSystemService(android.telecom.TelecomManager::class.java).silenceRinger() } catch (_: Exception) {}
+                    CallTrace.add(this, "Đang bật tránh làm phiền: đã tắt chuông")
+                }
+            }
             CallManager.setCall(call)
             call.registerCallback(callCb)
             RingFallback.hide(applicationContext)
