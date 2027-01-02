@@ -16,6 +16,8 @@ data class ActiveCallUiState(
     val connectTimeMillis: Long = 0L,
     val isMuted: Boolean = false,
     val isSpeaker: Boolean = false,
+    val audioRoute: Int = CallAudioState.ROUTE_EARPIECE,
+    val supportedRoutes: Int = 0,
     val isOnHold: Boolean = false,
     val isRecording: Boolean = false,
     val recordingStartMillis: Long = 0L,
@@ -77,7 +79,9 @@ object CallManager {
     fun updateAudioState(audioState: CallAudioState) {
         _uiState.value = _uiState.value.copy(
             isMuted = audioState.isMuted,
-            isSpeaker = audioState.route == CallAudioState.ROUTE_SPEAKER
+            isSpeaker = audioState.route == CallAudioState.ROUTE_SPEAKER,
+            audioRoute = audioState.route,
+            supportedRoutes = audioState.supportedRouteMask
         )
     }
 
@@ -192,6 +196,12 @@ object CallManager {
             CallAudioState.ROUTE_SPEAKER
         }
         service.setAudioRoute(newRoute)
+    }
+
+    /** Chọn đường âm thanh: loa trong, loa ngoài, tai nghe Bluetooth hoặc tai nghe dây. */
+    @Suppress("DEPRECATION")
+    fun setRoute(route: Int) {
+        inCallService?.setAudioRoute(route)
     }
 
     fun playDtmf(digit: Char) {

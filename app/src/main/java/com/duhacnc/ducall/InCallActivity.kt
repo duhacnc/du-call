@@ -258,12 +258,47 @@ fun InCallScreen(state: ActiveCallUiState) {
                         active = state.isMuted,
                         onClick = { CallManager.toggleMute() }
                     )
-                    InCallActionButton(
-                        icon = Icons.AutoMirrored.Filled.VolumeUp,
-                        label = "Loa ngoài",
-                        active = state.isSpeaker,
-                        onClick = { CallManager.toggleSpeaker() }
-                    )
+                    var showRoutes by remember { mutableStateOf(false) }
+                    val routeCtx = androidx.compose.ui.platform.LocalContext.current
+                    Box {
+                        val r = state.audioRoute
+                        InCallActionButton(
+                            icon = when (r) {
+                                android.telecom.CallAudioState.ROUTE_BLUETOOTH -> Icons.Default.BluetoothAudio
+                                android.telecom.CallAudioState.ROUTE_WIRED_HEADSET -> Icons.Default.Headset
+                                android.telecom.CallAudioState.ROUTE_SPEAKER -> Icons.AutoMirrored.Filled.VolumeUp
+                                else -> Icons.Default.PhoneInTalk
+                            },
+                            label = when (r) {
+                                android.telecom.CallAudioState.ROUTE_BLUETOOTH -> "Tai nghe BT"
+                                android.telecom.CallAudioState.ROUTE_WIRED_HEADSET -> "Tai nghe"
+                                android.telecom.CallAudioState.ROUTE_SPEAKER -> "Loa ngoài"
+                                else -> "Loa trong"
+                            },
+                            active = r != android.telecom.CallAudioState.ROUTE_EARPIECE,
+                            onClick = { showRoutes = true }
+                        )
+                        DropdownMenu(expanded = showRoutes, onDismissRequest = { showRoutes = false }) {
+                            val mask = state.supportedRoutes
+                            listOf(
+                                Triple(android.telecom.CallAudioState.ROUTE_BLUETOOTH, "Tai nghe Bluetooth", true),
+                                Triple(android.telecom.CallAudioState.ROUTE_WIRED_HEADSET, "Tai nghe có dây", true),
+                                Triple(android.telecom.CallAudioState.ROUTE_EARPIECE, "Loa trong (áp tai)", true),
+                                Triple(android.telecom.CallAudioState.ROUTE_SPEAKER, "Loa ngoài", true)
+                            ).forEach { (route, name, _) ->
+                                if (mask and route != 0) DropdownMenuItem(
+                                    text = { Text(name + if (state.audioRoute == route) "  ✓" else "") },
+                                    onClick = { CallManager.setRoute(route); showRoutes = false }
+                                )
+                            }
+                            if (mask and android.telecom.CallAudioState.ROUTE_BLUETOOTH == 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Chưa thấy tai nghe Bluetooth (hãy bật tai nghe và ghép nối với máy)", fontSize = 12.sp) },
+                                    onClick = { showRoutes = false }
+                                )
+                            }
+                        }
+                    }
                     Box {
                         InCallActionButton(
                             icon = Icons.Default.MoreVert,

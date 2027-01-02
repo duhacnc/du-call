@@ -86,7 +86,8 @@ object CallRecorder {
     private fun label(src: Int) = when (src) {
         MediaRecorder.AudioSource.VOICE_CALL -> "Tiếng cuộc gọi (cả hai bên)"
         MediaRecorder.AudioSource.VOICE_COMMUNICATION -> "Micro cuộc gọi"
-        else -> "Micro máy (hãy bật loa ngoài để thu người kia)"
+        else -> if (CallManager.uiState.value.audioRoute == android.telecom.CallAudioState.ROUTE_BLUETOOTH)
+            "Micro tai nghe (chỉ thu giọng bạn)" else "Micro máy (hãy bật loa ngoài để thu người kia)"
     }
 
     /** Thử lần lượt các nguồn thu từ vị trí [from]; ghi lại nguồn nào đang dùng. */
@@ -104,6 +105,15 @@ object CallRecorder {
                     mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                     mr.setAudioEncodingBitRate(64000)
                     mr.setAudioSamplingRate(16000)
+                }
+                // Đang dùng tai nghe Bluetooth: thu bằng micro của tai nghe (nếu máy cho phép)
+                if (CallManager.uiState.value.audioRoute == android.telecom.CallAudioState.ROUTE_BLUETOOTH && src != MediaRecorder.AudioSource.VOICE_CALL) {
+                    try {
+                        val am = context.getSystemService(android.media.AudioManager::class.java)
+                        am.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)
+                            .firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+                            ?.let { mr.setPreferredDevice(it) }
+                    } catch (_: Exception) {}
                 }
                 mr.setOutputFile(outputFile.absolutePath)
                 mr.prepare()
